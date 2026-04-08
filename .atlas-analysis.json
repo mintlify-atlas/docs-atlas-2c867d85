@@ -1,0 +1,113 @@
+{
+  "projectType": "general",
+  "projectName": "VeraCrypt",
+  "projectDescription": "Free open-source disk encryption software that provides on-the-fly encryption for files, partitions, and entire system drives with plausible deniability.",
+  "theme": "aspen",
+  "primaryColor": "#3c999f",
+  "lightColor": "#1e1e1d",
+  "darkColor": "#d1dcdc",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "beginners-tutorial",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "volumes",
+              "system-encryption",
+              "plausible-deniability",
+              "keyfiles"
+            ]
+          },
+          {
+            "group": "Encryption",
+            "pages": [
+              "encryption-algorithms",
+              "hash-algorithms",
+              "key-derivation",
+              "modes-of-operation"
+            ]
+          },
+          {
+            "group": "Using VeraCrypt",
+            "pages": [
+              "creating-volumes",
+              "mounting-volumes",
+              "command-line",
+              "portable-mode",
+              "security-tokens"
+            ]
+          },
+          {
+            "group": "Security & Best Practices",
+            "pages": [
+              "security-requirements",
+              "physical-security",
+              "data-leaks",
+              "troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Technical Reference",
+        "groups": [
+          {
+            "group": "Technical Details",
+            "pages": [
+              "technical/volume-format",
+              "technical/encryption-scheme",
+              "technical/random-number-generator",
+              "technical/pim"
+            ]
+          },
+          {
+            "group": "Building from Source",
+            "pages": [
+              "building/windows",
+              "building/linux-macos"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "On-the-fly transparent encryption and decryption",
+    "Full system drive and partition encryption with pre-boot authentication",
+    "Hidden volumes and hidden operating systems for plausible deniability",
+    "Multiple strong encryption algorithms: AES, Serpent, Twofish, Camellia, Kuznyechik",
+    "Multiple hash/KDF algorithms: SHA-512, SHA-256, Whirlpool, BLAKE2s, Streebog",
+    "Keyfile support including security tokens and smart cards",
+    "Personal Iterations Multiplier (PIM) for enhanced security",
+    "Cross-platform: Windows, Linux, macOS, FreeBSD",
+    "Hardware acceleration (AES-NI) for performance",
+    "TrueCrypt volume compatibility mode"
+  ],
+  "publicApiSurface": [
+    "veracrypt --create",
+    "veracrypt --mount / --volume",
+    "veracrypt --unmount / --dismount",
+    "veracrypt --auto-mount=devices",
+    "veracrypt --auto-mount=favorites",
+    "veracrypt --change-password",
+    "veracrypt --backup-headers",
+    "veracrypt --restore-headers",
+    "veracrypt --list",
+    "veracrypt --keyfiles",
+    "veracrypt --hash",
+    "veracrypt --encryption",
+    "veracrypt --pim",
+    "veracrypt --text (CLI/headless mode)",
+    "veracrypt --truecrypt (TrueCrypt compatibility)"
+  ]
+}

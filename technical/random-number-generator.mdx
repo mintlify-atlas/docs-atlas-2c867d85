@@ -1,0 +1,89 @@
+---
+title: "Random number generator"
+description: "How VeraCrypt's pool-based RNG collects entropy from multiple sources, mixes it using a cryptographic hash function, and produces unpredictable values for master keys, salts, and keyfiles."
+---
+
+The VeraCrypt random number generator (RNG) produces the random values that underpin the security of every volume: master encryption keys, secondary XTS keys, header salts, and generated keyfiles. The quality of these values directly determines how hard it is for an attacker to guess or reconstruct your keys.
+
+<Note>
+The entropy gathered during volume creation is a one-time event. If the RNG produces weak values — due to poor entropy sources or a compromised OS — the resulting master keys will be weak for the lifetime of the volume, regardless of how strong your password is. Moving the mouse during volume creation adds real entropy and is strongly recommended.
+</Note>
+
+## Entropy sources
+
+The RNG maintains a 320-byte pool in RAM. It continuously feeds data into the pool from the following sources:
+
+| Source | Platform | Notes |
+|---|---|---|
+| Mouse movements | All | Position and timing of cursor movement |
+| Keystrokes | All | Key identity and timing |
+| `/dev/random` and `/dev/urandom` | Linux, macOS | OS kernel entropy pool |
+| Windows CryptoAPI | Windows | Collected at 500 ms intervals |
+| Network interface statistics (NETAPI32) | Windows | Packet counts, byte counts, etc. |
+| Win32 handles, time variables, and counters | Windows | Collected at 500 ms intervals |
+| CPU jitter entropy (`jitterentropy`) | All | Timing variations in CPU execution |
+
+Each value from these sources is split into individual bytes. Each byte is added to the pool at the current write cursor position using modulo-2⁸ addition (XOR with carry), not replacement. After every 16th byte written to the pool, the pool mixing function is applied to the entire pool.
+
+## Pool mixing function
+
+The pool mixing function provides **diffusion** — it spreads the influence of each input bit across the entire pool state, removing statistical patterns. The function uses a cryptographic hash function selected by the user: SHA-512, BLAKE2s-256, or Whirlpool.
+
+The mixing algorithm works as follows, given pool *R* of size *z* bytes and hash function *H* with output size *l* bytes:
+
+1. Divide *R* into *l*-byte blocks B₀, B₁, …, Bq where *q* = (*z* / *l*) − 1.
+2. For each block Bᵢ:
+   - Compute *M* = *H*(B₀ ∥ B₁ ∥ … ∥ Bq) — hash the entire pool.
+   - Set Bᵢ = Bᵢ ⊕ *M*.
+3. Reassemble *R* = B₀ ∥ B₁ ∥ … ∥ Bq.
+
+For example, with Whirlpool (512-bit / 64-byte output) and a 320-byte pool, *q* = 4. The pool is split into five 64-byte blocks; each block is XORed with the full-pool hash. This means every output bit depends on every input bit.
+
+## Generating output values
+
+The RNG never exports pool contents directly. When VeraCrypt requests a random value (e.g., to generate master keys or a salt), the RNG performs the following steps:
+
+<Steps>
+  <Step title="Add fresh entropy">
+    New data from the entropy sources listed above is added to the pool.
+  </Step>
+
+  <Step title="Copy to output buffer">
+    The requested number of bytes is copied from the pool into an output buffer, starting at the current pool cursor. If the cursor reaches the end of the pool it wraps to the beginning.
+  </Step>
+
+  <Step title="Invert pool bits">
+    Every bit in the pool is flipped (0 → 1, 1 → 0). This ensures that the same pool state is never used again for output.
+  </Step>
+
+  <Step title="Add more entropy">
+    Additional data from entropy sources is added to the pool.
+  </Step>
+
+  <Step title="Mix the pool">
+    The pool mixing function is applied to the entire pool using the selected hash function.
+  </Step>
+
+  <Step title="XOR into output buffer">
+    The transformed pool is XORed into the output buffer byte-by-byte, starting from the pool cursor. The result is the final generated value.
+  </Step>
+</Steps>
+
+This two-pass approach (copy then XOR with re-mixed pool) means that even if an attacker observes a generated value, they cannot determine the pool state or predict future values.
+
+## Adding entropy during volume creation
+
+During volume creation, VeraCrypt displays a progress bar for entropy collection and asks you to move the mouse randomly over the creation dialog. Each mouse movement event adds timing and position data to the pool. The progress bar advances as entropy accumulates.
+
+<Note>
+You should move the mouse for at least the full duration shown in the entropy collection progress. Moving the mouse in an unpredictable pattern — not a simple back-and-forth — provides the most entropy.
+</Note>
+
+On headless systems (servers without a mouse), VeraCrypt falls back entirely to the OS RNG (`/dev/random` on Linux/macOS, CryptoAPI on Windows) and CPU jitter entropy. These sources are generally adequate for server use cases.
+
+## Design references
+
+The VeraCrypt RNG design is based on:
+
+- *Software Generation of Practically Strong Random Numbers* — Peter Gutmann
+- *Cryptographic Random Numbers* — Carl Ellison

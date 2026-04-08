@@ -1,0 +1,362 @@
+---
+title: "Building on Windows"
+description: "How to set up a Windows build environment and compile VeraCrypt from source, including Win32, x64, and ARM64 targets."
+---
+
+## Requirements
+
+The following components are required to compile VeraCrypt on Windows:
+
+| Component | Purpose |
+|---|---|
+| Microsoft Visual Studio 2010 + SP1 | Compiles Win32/x64 targets |
+| Microsoft Visual Studio 2019 | Compiles ARM64 target |
+| Visual Studio Build Tools 2019 | Provides MSVC v142 toolchain |
+| Windows SDK 7.1 | Legacy SDK for driver compatibility |
+| Windows Driver Kit 7.1 | Kernel-mode driver compilation |
+| Windows 8.1 SDK | Required for signing tools |
+| Windows Driver Kit 2004 (1903) | Modern driver signing integration |
+| Windows 10 SDK (10.0.19041.0) | Installed alongside VS 2019 |
+| NASM 2.08 | x86 assembly (32-bit) |
+| YASM | x86-64 assembly |
+| Microsoft Visual C++ 1.52 | 16-bit MS-DOS stub compilation |
+| gzip | Archive tool |
+| UPX | Executable packer |
+| 7-Zip | Archive tool |
+| WiX Toolset v3.11 | Builds the MSI installer package |
+
+<Note>
+On 64-bit editions of Windows Vista and later, Windows will not load the VeraCrypt driver unless it carries a valid digital signature. Official VeraCrypt binaries are signed with IDRIX's certificate issued by GlobalSign. Custom builds must use test certificates and require **Test Mode** to be enabled, or you must obtain your own code-signing certificate.
+</Note>
+
+## Environment variables
+
+Several build tools require system environment variables to be set before building. Configure these after installing the corresponding tools:
+
+| Variable | Value |
+|---|---|
+| `YASMPATH` | `C:\Program Files\YASM` |
+| `MSVC16_ROOT` | `C:\MSVC15` |
+| `WSDK81` | `C:\Program Files (x86)\Windows Kits\8.1\` |
+
+Add the following directories to the system `Path` variable:
+
+- `C:\Program Files (x86)\nasm`
+- `C:\Program Files\YASM`
+- `C:\Program Files (x86)\gzip\bin`
+- `C:\Program Files (x86)\upx`
+
+---
+
+## Install dependencies
+
+<Steps>
+
+<Step title="Install Visual Studio 2010 and SP1">
+Download Visual Studio Professional 2010 from your Microsoft Visual Studio subscription. Mount the ISO and run `autorun.exe` as administrator with default settings.
+
+The SQL Server 2008 Express component may fail to install — this is expected and does not affect the VeraCrypt build.
+
+For Service Pack 1, the online installer no longer works. Download the offline ISO from the Internet Archive and run `Setup.exe` as administrator:
+
+```
+https://archive.org/details/vs-2010-sp-1dvd-1
+```
+</Step>
+
+<Step title="Install NASM">
+Download `nasm-2.08-installer.exe` from:
+
+```
+https://www.nasm.us/pub/nasm/releasebuilds/2.08/win32/
+```
+
+Run the installer as administrator with default settings. Then add NASM to the system `Path`:
+
+1. Open **System Properties** > **Advanced** > **Environment Variables**
+2. Under **System variables**, select `Path` and click **Edit**
+3. Add a new entry: `C:\Program Files (x86)\nasm`
+
+Verify the installation by running `nasm` in a new command prompt.
+</Step>
+
+<Step title="Install YASM">
+1. Create the folder `C:\Program Files\YASM`
+2. Download **Win64 VS2010 .zip** from `https://yasm.tortall.net/Download.html`, extract it, and copy the files to `C:\Program Files\YASM`
+3. Download **Win64 .exe** from the same page, rename it to `yasm.exe`, and copy it to `C:\Program Files\YASM`
+4. Add `C:\Program Files\YASM` to the system `Path`
+5. Create a new system variable:
+   - **Variable name:** `YASMPATH`
+   - **Variable value:** `C:\Program Files\YASM`
+
+Verify by running both `yasm` and `vsyasm` in a new command prompt.
+</Step>
+
+<Step title="Install Microsoft Visual C++ 1.52">
+Visual C++ 1.52 is available via an MSDN subscription. If you do not have one, download the ISO from the Internet Archive:
+
+```
+https://archive.org/details/ms-vc152
+```
+
+1. Create the folder `C:\MSVC15`
+2. Mount the ISO and copy the contents of the `MSVC` folder into `C:\MSVC15`
+3. Create a new system variable:
+   - **Variable name:** `MSVC16_ROOT`
+   - **Variable value:** `C:\MSVC15`
+</Step>
+
+<Step title="Install Windows SDK 7.1">
+The SDK 7.1 installer requires .NET Framework 4.0 exactly. Because Windows 10 ships a newer version, you must temporarily adjust the registry before installing.
+
+1. Open `regedit.msc` and navigate to:
+   ```
+   HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft\NET Framework Setup\NDP\v4\
+   ```
+2. For both the `Client` and `Full` subkeys:
+   - Take ownership and grant yourself full control
+   - Note the current value of the `Version` entry
+   - Change `Version` to `4.0.30319`
+3. Download and install the SDK from:
+   ```
+   https://www.microsoft.com/en-us/download/details.aspx?id=8279
+   ```
+4. After installation, revert the `Version` values in the registry. Restore ownership to `NT Service\TrustedInstaller`.
+</Step>
+
+<Step title="Install Windows Driver Kit 7.1">
+Download the WDK 7.1 ISO from:
+
+```
+https://www.microsoft.com/en-us/download/details.aspx?id=11800
+```
+
+Mount the ISO and run `KitSetup.exe` as administrator. Select all features and install to the default location. If prompted to install .NET Framework 3.5, click **Download and install this feature**.
+</Step>
+
+<Step title="Install Windows 8.1 SDK">
+Download the Windows 8.1 SDK from the SDK archive and install with default settings:
+
+```
+https://developer.microsoft.com/en-us/windows/downloads/sdk-archive/
+```
+
+After installation, create a new system variable:
+
+- **Variable name:** `WSDK81`
+- **Variable value:** `C:\Program Files (x86)\Windows Kits\8.1\`
+</Step>
+
+<Step title="Install gzip, UPX, and 7-Zip">
+**gzip:**
+
+1. Create `C:\Program Files (x86)\gzip`
+2. Download gzip 1.3.12 from SourceForge and copy the extracted contents to that folder
+3. Add `C:\Program Files (x86)\gzip\bin` to the system `Path`
+
+**UPX:**
+
+1. Create `C:\Program Files (x86)\upx`
+2. Download `upx-X.XX-win64.zip` from `https://github.com/upx/upx/releases/tag/v3.96`
+3. Copy the extracted contents to `C:\Program Files (x86)\upx`
+4. Add `C:\Program Files (x86)\upx` to the system `Path`
+
+**7-Zip:**
+
+Download and install 7-Zip from `https://www.7-zip.org/` with default settings.
+</Step>
+
+<Step title="Install WiX Toolset v3.11">
+Download `wix311.exe` from the WiX Toolset releases page:
+
+```
+https://github.com/wixtoolset/wix3/releases
+```
+
+Run the installer as administrator with default settings. WiX is required to generate the MSI installer package.
+</Step>
+
+<Step title="Install Visual Studio 2019">
+Download Visual Studio Professional 2019 from your Microsoft Visual Studio subscription and run the installer as administrator.
+
+Select the following **workloads:**
+
+- Desktop development with C++
+- .NET desktop development
+
+Select the following **individual components** (key items):
+
+**Compilers, build tools, and runtimes:**
+- MSVC v142 — VS 2019 C++ x64/x86 build tools (Latest)
+- MSVC v142 — VS 2019 C++ ARM64 build tools (Latest)
+- MSVC v142 — VS 2019 C++ x64/x86 Spectre-mitigated libs (Latest)
+- MSVC v142 — VS 2019 C++ ARM64 Spectre-mitigated libs (Latest)
+- C++/CLI support for v142 build tools (Latest)
+- C++ CMake tools for Windows
+- MSBuild
+
+**SDKs, libraries, and frameworks:**
+- Windows 10 SDK (10.0.19041.0)
+- C++ ATL for latest v142 build tools (x86 & x64)
+- C++ ATL for latest v142 build tools (ARM64)
+- C++ MFC for latest v142 build tools (x86 & x64)
+- C++ MFC for latest v142 build tools (ARM64)
+- ATL and MFC Spectre-mitigated variants for both architectures
+</Step>
+
+<Step title="Install Windows Driver Kit 2004">
+Download WDK version 2004 from:
+
+```
+https://docs.microsoft.com/en-us/windows-hardware/drivers/other-wdk-downloads
+```
+
+Run the installer as administrator with default settings. At the end of the installation, make sure **Install Windows Driver Kit Visual Studio extension** is selected. A separate setup will launch automatically — select Visual Studio Professional 2019 as the target and complete the installation.
+</Step>
+
+<Step title="Install Visual Studio Build Tools 2019">
+Download **Build Tools for Visual Studio 2019** from your Microsoft Visual Studio subscription and run the installer as administrator.
+
+Select the following individual components:
+
+**Compilers, build tools, and runtimes:**
+- C++/CLI support for v142 build tools (Latest)
+- MSVC v142 — VS 2019 C++ x64/x86 build tools (Latest)
+- MSVC v142 — VS 2019 C++ ARM64 build tools (Latest)
+- MSVC v142 — VS 2019 C++ x64/x86 Spectre-mitigated libs (Latest)
+- MSVC v142 — VS 2019 C++ ARM64 Spectre-mitigated libs (Latest)
+
+**SDKs, libraries, and frameworks:**
+- C++ ATL for latest v142 build tools (x86 & x64)
+- C++ ATL for latest v142 build tools (ARM64)
+- C++ ATL with Spectre Mitigations for both architectures
+</Step>
+
+</Steps>
+
+---
+
+## Build VeraCrypt
+
+<Steps>
+
+<Step title="Get the source code">
+Clone the VeraCrypt repository or download it as a ZIP from GitHub:
+
+```bash
+git clone https://github.com/veracrypt/VeraCrypt.git
+```
+</Step>
+
+<Step title="Compile the Win32 and x64 targets">
+Open `src/VeraCrypt.sln` in **Visual Studio 2010**.
+
+1. Set the active configuration to **All|Win32** and click **Build** > **Build Solution**
+2. The build should complete with warnings but no errors. Some projects will be skipped — this is expected.
+3. Set the active configuration to **All|x64** and click **Build** > **Build Solution** again
+4. Close Visual Studio 2010 when both builds succeed.
+</Step>
+
+<Step title="Compile the ARM64 target">
+Open `src/VeraCrypt_vs2019.sln` in **Visual Studio 2019**.
+
+1. Set the active configuration to **All|ARM64**
+2. Click **Build** > **Build Solution**
+3. The build should complete with warnings but no errors, with one project skipped.
+4. Close Visual Studio 2019.
+</Step>
+
+<Step title="Build the final executables">
+Open a command prompt as administrator, navigate to `src/Signing/`, and run the signing script:
+
+```batch
+cd src\Signing
+sign_test.bat
+```
+
+The generated executables are placed in `src\Release\Setup Files\`.
+</Step>
+
+</Steps>
+
+---
+
+## Code signing
+
+### Test certificates
+
+The `sign_test.bat` script signs the VeraCrypt executables with test certificates located in `src/Signing/TestCertificates/`. Windows requires that drivers be signed by a trusted certificate authority. Because test certificates are not trusted by default, you must import them into the **Local Machine Certificate** store.
+
+Open the folder `src/Signing` and import each of the following by double-clicking:
+
+- `GlobalSign_R3Cross.cer`
+- `GlobalSign_SHA256_EV_CodeSigning_CA.cer`
+- `TestCertificates/idrix_codeSign.pfx`
+- `TestCertificates/idrix_Sha256CodeSign.pfx`
+- `TestCertificates/idrix_SHA256TestRootCA.crt`
+- `TestCertificates/idrix_TestRootCA.crt`
+
+<Note>
+The password for `.pfx` certificate files is `idrix`.
+</Note>
+
+### Production signing
+
+The `src/Signing/sign.bat` script signs all VeraCrypt components using a code-signing certificate present in the certificate store and builds the final installer and MSI package. The script assumes the certificate is issued by GlobalSign (which is the case for IDRIX's certificate). If your certificate comes from a different CA, add its intermediate certificates to the `Signing` folder and update `sign.bat` accordingly.
+
+The `WSDK81` environment variable must be set to the Windows 8.1 SDK installation directory before running the production signing script.
+
+---
+
+## EFI boot loader
+
+VeraCrypt includes pre-built EFI binaries under `src\Boot\EFI`. These are built separately from the main VeraCrypt build. The EFI boot loader source code is licensed under the LGPL and maintained in the VeraCrypt-DCS project:
+
+```
+https://github.com/veracrypt/VeraCrypt-DCS
+```
+
+For build instructions, see `src\Boot\EFI\Readme.txt` in the VeraCrypt source tree.
+
+---
+
+## Troubleshooting
+
+### "This distribution package is damaged"
+
+This error appears on Windows 10 and later when the root certificate that issued the test code-signing certificate is not trusted. To resolve it:
+
+1. Verify that `idrix_SHA256TestRootCA.crt` and `idrix_TestRootCA.crt` are installed in the **Local Machine Trusted Root Certification Authorities** store.
+2. Compute the SHA-512 fingerprint of the test code-signing certificate and update the `gpbSha512CodeSignCertFingerprint` array in `src/Common/Dlgcode.c`.
+
+For more detail, see the VeraCrypt forums thread: `https://sourceforge.net/p/veracrypt/discussion/technical/thread/83d5a2d6e8/#db12`
+
+<Warning>
+As a last resort for local testing only, you can disable signature verification by editing `src/Common/Dlgcode.c`. Find the `VerifyModuleSignature` function and replace:
+
+```c
+if (!IsOSAtLeast (WIN_10))
+    return TRUE;
+```
+
+with:
+
+```c
+return TRUE;
+```
+
+Do not use this modification in any build intended for distribution.
+</Warning>
+
+### Driver installation failure
+
+Windows validates the signature of every driver before loading it. If you have not modified the VeraCrypt driver source, you can use the Microsoft-signed drivers included in the source under `src\Release\Setup Files`. If you have modified the driver, you must boot Windows into **Test Mode**:
+
+```batch
+bcdedit /set testsigning on
+```
+
+Then reboot. If installation still fails under Test Mode, check:
+
+1. **Untrusted certificate** — Right-click the setup executable in `src\Release\Setup Files\`, open **Properties** > **Digital Signatures**, and verify both signatures. If either shows "The certificate in the signature cannot be verified", re-import the corresponding certificate into the Local Machine Trusted Root Certification Authorities store.
+2. **Driver modified after signing** — Re-run `src\Signing\sign_test.bat` to re-sign all components.

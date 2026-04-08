@@ -1,0 +1,181 @@
+---
+title: "Encryption algorithms"
+description: "An overview of every cipher VeraCrypt supports — individual algorithms and cascade combinations — including key sizes, block sizes, designers, and notable security properties."
+---
+
+VeraCrypt encrypts all data on a volume using a symmetric block cipher operating in XTS mode. You choose the cipher when you create a volume. Every supported algorithm uses a 256-bit key and a 128-bit block size, and all operate in [XTS mode](/modes-of-operation).
+
+## Individual algorithms
+
+<Tip>
+AES is the recommended choice for most users. Modern processors include AES-NI hardware instructions that make AES 4–8× faster than a pure software implementation — with no reduction in security.
+</Tip>
+
+<AccordionGroup>
+  <Accordion title="AES">
+    **Designers:** Joan Daemen and Vincent Rijmen (published 1998; standardized as AES-256 in 2001)
+
+    | Property | Value |
+    |---|---|
+    | Key size | 256 bits |
+    | Block size | 128 bits |
+    | Rounds | 14 |
+    | Mode | XTS |
+
+    AES (Advanced Encryption Standard) is a FIPS-approved algorithm standardized by NIST and approved for protecting US government classified information up to the Top Secret level by the NSA in 2003. VeraCrypt uses the AES-256 variant with 14 rounds.
+
+    AES benefits from hardware acceleration on processors that support the Intel AES-NI instruction set, making it significantly faster than any other supported cipher on modern hardware. See [hardware acceleration](/modes-of-operation#hardware-acceleration) for details.
+  </Accordion>
+
+  <Accordion title="Serpent">
+    **Designers:** Ross Anderson, Eli Biham, and Lars Knudsen (published 1998)
+
+    | Property | Value |
+    |---|---|
+    | Key size | 256 bits |
+    | Block size | 128 bits |
+    | Rounds | 32 |
+    | Mode | XTS |
+
+    Serpent was one of the five AES finalists. It received the second-highest number of positive votes at the final AES Candidate Conference (59, compared to Rijndael's 86). Although Rijndael was selected as the AES for its balance of security, performance, and efficiency, Serpent was considered to have a **higher security margin** — rated "high" versus Rijndael's "adequate."
+
+    In a safety factor analysis by the Twofish team (safety factor = full cipher rounds ÷ rounds broken), Serpent scored 3.56 — the highest of any AES finalist. Rijndael-256 scored 1.56.
+  </Accordion>
+
+  <Accordion title="Twofish">
+    **Designers:** Bruce Schneier, John Kelsey, Doug Whiting, David Wagner, Chris Hall, and Niels Ferguson (published 1998)
+
+    | Property | Value |
+    |---|---|
+    | Key size | 256 bits |
+    | Block size | 128 bits |
+    | Rounds | 16 |
+    | Mode | XTS |
+
+    Twofish was one of the five AES finalists. It uses key-dependent S-boxes: 128 bits derived from the 256-bit key control the selection of the S-box configuration. This means Twofish can be viewed as a collection of 2¹²⁸ different cryptosystems, where an attacker who does not know the key cannot predict the internal structure of the cipher. The Twofish team asserts that key-dependent S-boxes constitute a form of security margin against unknown attacks.
+  </Accordion>
+
+  <Accordion title="Camellia">
+    **Designers:** Mitsubishi Electric and NTT of Japan (published 2000)
+
+    | Property | Value |
+    |---|---|
+    | Key size | 256 bits |
+    | Block size | 128 bits |
+    | Rounds | 24 |
+    | Mode | XTS |
+
+    Camellia is a 128-bit block cipher approved by ISO/IEC, the European Union's NESSIE project, and Japan's CRYPTREC project. VeraCrypt uses Camellia with 24 rounds and a 256-bit key. It is structurally similar to AES and is considered an alternative of equivalent security, though it does not benefit from AES-NI hardware acceleration.
+  </Accordion>
+
+  <Accordion title="Kuznyechik">
+    **Standard:** National Standard of the Russian Federation, GOST R 34.12-2015 (published 2015)
+
+    | Property | Value |
+    |---|---|
+    | Key size | 256 bits |
+    | Block size | 128 bits |
+    | Rounds | 10 |
+    | Mode | XTS |
+
+    Kuznyechik (also known as Grasshopper) is defined in the Russian national standard GOST R 34.12-2015 and documented in RFC 7801. It supersedes the older GOST 28147-89 (GOST-89) block cipher. VeraCrypt uses Kuznyechik with 10 rounds and a 256-bit key operating in XTS mode.
+  </Accordion>
+</AccordionGroup>
+
+## Algorithm summary
+
+| Algorithm | Key size (bits) | Block size (bits) | Designers |
+|---|---|---|---|
+| AES | 256 | 128 | Daemen, Rijmen |
+| Serpent | 256 | 128 | Anderson, Biham, Knudsen |
+| Twofish | 256 | 128 | Schneier, Kelsey, Whiting, Wagner, Hall, Ferguson |
+| Camellia | 256 | 128 | Mitsubishi Electric, NTT |
+| Kuznyechik | 256 | 128 | GOST R 34.12-2015 |
+
+All algorithms operate in XTS mode. For details, see [Modes of operation](/modes-of-operation).
+
+## Cascade combinations
+
+A cascade applies two or three ciphers sequentially, encrypting each 128-bit block with each cipher in turn using an independent 256-bit key. If one cipher in the cascade is broken, the remaining cipher(s) still protect your data. All cascade keys are mutually independent, even though they are derived from a single password — see [Key derivation](/key-derivation) for details.
+
+<AccordionGroup>
+  <Accordion title="AES-Twofish">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Twofish** (256-bit key), then with **AES** (256-bit key). Total key material: 512 bits (plus 512-bit secondary keys for XTS).
+
+    **Encryption order (innermost first):** Twofish → AES
+  </Accordion>
+
+  <Accordion title="AES-Twofish-Serpent">
+    Three ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Serpent** (256-bit key), then with **Twofish** (256-bit key), then with **AES** (256-bit key). Total key material: 768 bits (plus 768-bit secondary keys for XTS).
+
+    **Encryption order (innermost first):** Serpent → Twofish → AES
+  </Accordion>
+
+  <Accordion title="Serpent-AES">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **AES** (256-bit key), then with **Serpent** (256-bit key).
+
+    **Encryption order (innermost first):** AES → Serpent
+  </Accordion>
+
+  <Accordion title="Serpent-Twofish-AES">
+    Three ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **AES** (256-bit key), then with **Twofish** (256-bit key), then with **Serpent** (256-bit key).
+
+    **Encryption order (innermost first):** AES → Twofish → Serpent
+  </Accordion>
+
+  <Accordion title="Twofish-Serpent">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Serpent** (256-bit key), then with **Twofish** (256-bit key).
+
+    **Encryption order (innermost first):** Serpent → Twofish
+  </Accordion>
+
+  <Accordion title="Camellia-Kuznyechik">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Kuznyechik** (256-bit key), then with **Camellia** (256-bit key).
+
+    **Encryption order (innermost first):** Kuznyechik → Camellia
+  </Accordion>
+
+  <Accordion title="Camellia-Serpent">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Serpent** (256-bit key), then with **Camellia** (256-bit key).
+
+    **Encryption order (innermost first):** Serpent → Camellia
+  </Accordion>
+
+  <Accordion title="Kuznyechik-AES">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **AES** (256-bit key), then with **Kuznyechik** (256-bit key).
+
+    **Encryption order (innermost first):** AES → Kuznyechik
+  </Accordion>
+
+  <Accordion title="Kuznyechik-Serpent-Camellia">
+    Three ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Camellia** (256-bit key), then with **Serpent** (256-bit key), then with **Kuznyechik** (256-bit key).
+
+    **Encryption order (innermost first):** Camellia → Serpent → Kuznyechik
+  </Accordion>
+
+  <Accordion title="Kuznyechik-Twofish">
+    Two ciphers in cascade operating in XTS mode.
+
+    Each 128-bit block is first encrypted with **Twofish** (256-bit key), then with **Kuznyechik** (256-bit key).
+
+    **Encryption order (innermost first):** Twofish → Kuznyechik
+  </Accordion>
+</AccordionGroup>

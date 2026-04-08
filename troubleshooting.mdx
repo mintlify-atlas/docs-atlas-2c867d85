@@ -1,0 +1,320 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common VeraCrypt problems, including mount failures, corrupted volumes, pre-boot authentication issues, driver crashes, and performance problems."
+---
+
+This page covers solutions to common problems you may encounter when using VeraCrypt. Before diving into specific issues, make sure you are running the latest stable version of VeraCrypt: go to **Help > About** to check your version.
+
+<Note>
+If your problem is not listed here, it may be covered in the [known issues and limitations](#known-issues-and-limitations) section below, or in the [VeraCrypt GitHub issues tracker](https://github.com/veracrypt/VeraCrypt/issues) or [FAQ](https://github.com/veracrypt/VeraCrypt/wiki/FAQ).
+</Note>
+
+## Common issues
+
+<AccordionGroup>
+  <Accordion title="Cannot mount volume — 'Incorrect password or not a VeraCrypt volume'">
+    **Probable cause:** The volume header may have been damaged by a third-party application or malfunctioning hardware component.
+
+    **Solutions:**
+
+    Try to restore the volume header from the backup embedded in the volume:
+
+    <Steps>
+      <Step title="Open VeraCrypt">
+        Launch the VeraCrypt application.
+      </Step>
+      <Step title="Select the volume">
+        Click **Select Device** or **Select File** and choose your volume.
+      </Step>
+      <Step title="Restore the header">
+        Select **Tools > Restore Volume Header** and follow the prompts. VeraCrypt will attempt to restore the header from the embedded backup copy stored at the end of the volume.
+      </Step>
+    </Steps>
+
+    If you have an external header backup file (created with **Tools > Backup Volume Header**), you can restore from that instead. Choose the external backup file when prompted in the Restore Volume Header dialog.
+
+    If neither the embedded backup nor an external backup resolves the issue, the volume data may be unrecoverable.
+  </Accordion>
+
+  <Accordion title="Volume mounts but Windows reports 'This device does not contain a valid file system'">
+    **Probable cause:** The filesystem inside the VeraCrypt volume is corrupted, or the volume was never formatted after creation.
+
+    **Solution:**
+
+    Use the filesystem repair tool to attempt to recover the filesystem. Before doing so, make a backup copy of the VeraCrypt volume file (the repair tool may damage the filesystem further).
+
+    <Steps>
+      <Step title="Back up the volume file">
+        Copy the container file to a safe location before attempting any repair.
+      </Step>
+      <Step title="Mount the volume">
+        Mount the volume in VeraCrypt normally.
+      </Step>
+      <Step title="Run filesystem repair">
+        Right-click the mounted volume in the VeraCrypt main window (in the drive list) and select **Repair Filesystem**. VeraCrypt will run `chkdsk` on Windows or the equivalent tool on other platforms.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Volume cannot be mounted — 'The process cannot access the file because it is being used by another process'">
+    **Probable cause:** Another application has locked exclusive access to the file or partition — typically an antivirus scanner, disk management tool, or backup agent.
+
+    **Solution:** Disable or uninstall the conflicting application. Common culprits include:
+
+    - Antivirus tools with real-time (on-access) scanning enabled
+    - Automatic disk defragmentation tools
+    - Backup agents that scan disk partitions
+
+    If you can identify the application, try disabling only the relevant feature (such as real-time scanning) rather than uninstalling it entirely. If that does not resolve the issue, temporarily disable the application and try mounting the volume again.
+
+    If you are trying to encrypt a partition and VeraCrypt reports it is in use:
+
+    1. Close all programs that might be accessing the partition.
+    2. Right-click **Computer** > **Manage > Storage > Disk Management**.
+    3. Right-click the partition and select **Change Drive Letter and Paths**.
+    4. Click **Remove**, then **OK**, and restart the operating system.
+  </Accordion>
+
+  <Accordion title="Performance is very slow even though benchmark shows high cipher speed">
+    **Probable cause:** An interfering application — most commonly antivirus software or an automatic disk defragmenter — is scanning or accessing the VeraCrypt container file during read/write operations.
+
+    **Solutions:**
+
+    First, check whether your VeraCrypt container file has an extension reserved for executable files (such as `.exe`, `.sys`, or `.dll`). If it does, rename it to use a neutral or no extension. Windows and antivirus software may treat executable-extension files differently, causing significant slowdowns.
+
+    If renaming does not help:
+
+    1. Turn off real-time (on-access) scanning in your antivirus software's preferences.
+    2. If that does not help, temporarily disable the antivirus software entirely.
+    3. If that resolves the issue, add the VeraCrypt container file or its directory to the antivirus exclusion list.
+    4. Disable automatic disk defragmentation for the drive containing your VeraCrypt containers.
+  </Accordion>
+
+  <Accordion title="System freezes for 10–60 seconds every 5–60 minutes with 100% CPU usage">
+    **Probable cause:** A CPU or motherboard compatibility issue when system encryption is active.
+
+    **Solutions:**
+
+    - Disable all power-saving-related features in your BIOS settings, including any special CPU enhanced halt (C-state) functions.
+    - Disable power-saving features in the Windows **Power Options** control panel (set the plan to **High performance**).
+    - If the issue persists, the problem may require replacing the processor or motherboard with a different model or brand.
+  </Accordion>
+
+  <Accordion title="System crashes (blue screen) when mounting or unmounting a volume">
+    **Probable causes:**
+
+    - A bug in a third-party driver (antivirus, system utility, custom driver)
+    - A bug in VeraCrypt itself
+    - A Windows or hardware malfunction
+
+    **Solution:**
+
+    1. Disable any antivirus tools, system "tweaker" applications, or other third-party utilities. If this resolves the crash, re-enable applications one at a time to identify the culprit.
+    2. If disabling third-party software does not help, open VeraCrypt and select **Help > Analyze a System Crash**. VeraCrypt will analyze Windows crash dump files and attempt to identify the responsible driver. If a third-party driver is identified, updating or uninstalling that driver may resolve the issue.
+    3. If the crashes began after installing VeraCrypt, report the issue on the [VeraCrypt GitHub issues tracker](https://github.com/veracrypt/VeraCrypt/issues) with details about your system configuration and the crash dump analysis results.
+  </Accordion>
+
+  <Accordion title="Pre-boot authentication: VeraCrypt Boot Loader does not respond to keyboard input">
+    **Probable cause:** You are using a USB keyboard and pre-boot support for USB keyboards (USB Legacy mode) is disabled in your BIOS settings. The VeraCrypt Boot Loader runs before the operating system initializes USB, so it cannot use USB keyboards unless the BIOS provides legacy USB support.
+
+    **Solution:**
+
+    <Steps>
+      <Step title="Enter BIOS settings">
+        Restart your computer and press **F2** or **Delete** (or the key shown on your startup screen) to enter the BIOS configuration screen.
+      </Step>
+      <Step title="Enable USB Legacy support">
+        Navigate to **Advanced > USB Configuration** (exact menu names vary by BIOS). Enable **Legacy USB Support** (sometimes labeled **USB Legacy** or **USB Keyboard Support**).
+      </Step>
+      <Step title="Save and restart">
+        Save BIOS settings (typically **F10**) and restart. You should now be able to type your password in the VeraCrypt Boot Loader screen.
+      </Step>
+    </Steps>
+  </Accordion>
+
+  <Accordion title="Pre-boot authentication: Boot Loader always reports incorrect password">
+    **Probable causes:**
+
+    - The **Num Lock** or **Caps Lock** key is in a different state than when you set the password. The VeraCrypt Boot Loader does not display these key states.
+    - Data corruption in the boot loader or volume header.
+
+    **Solution:**
+
+    1. When you **set** a pre-boot authentication password, note whether Num Lock and Caps Lock are on or off.
+    2. When you **enter** the password at boot, ensure Num Lock and Caps Lock are in the same state as when you set the password.
+    3. If you cannot resolve the issue, try restoring the volume header using a VeraCrypt Rescue Disk (**System > Create Rescue Disk**).
+  </Accordion>
+
+  <Accordion title="Computer cannot boot after system encryption — cannot enter BIOS">
+    **Probable cause:** A bug in the computer's BIOS that conflicts with the VeraCrypt Boot Loader.
+
+    **Solutions:**
+
+    <Steps>
+      <Step title="Disconnect the encrypted drive">
+        Power off the computer and disconnect the encrypted system drive.
+      </Step>
+      <Step title="Boot from an unencrypted drive">
+        Connect an unencrypted drive with a working operating system (or install one on the unencrypted drive) and boot from it.
+      </Step>
+      <Step title="Update the BIOS">
+        Download and install the latest BIOS firmware for your motherboard from the manufacturer's website.
+      </Step>
+      <Step title="Reconnect and retry">
+        Reconnect the encrypted drive and attempt to boot again.
+      </Step>
+    </Steps>
+
+    If the BIOS manufacturer does not provide a fix and you are using Windows 7 or later with an extra boot partition (smaller than 1 GB) at the beginning of the drive, you can try reinstalling Windows without that extra boot partition as a workaround.
+  </Accordion>
+
+  <Accordion title="Computer hangs after entering pre-boot password — 'Booting...' message stays">
+    **Probable cause:** A bug in the computer's BIOS or an issue with the Windows boot loader configuration.
+
+    **Solutions:**
+
+    - Update your BIOS to the latest firmware version.
+    - Try a different motherboard model or brand if the issue persists after a BIOS update.
+    - If you use Windows 7 or later with an extra boot partition smaller than 1 GB, try reinstalling Windows without that partition.
+    - Use a Windows Installation disk to repair the boot loader:
+
+    ```text
+    BootRec /fixmbr
+    BootRec /FixBoot
+    ```
+
+    Boot from a Windows Installation disk, select **Repair your computer**, open **Command Prompt**, and run the above commands.
+  </Accordion>
+
+  <Accordion title="Hidden volume maximum size is unexpectedly small">
+    **Probable causes:**
+
+    1. The outer volume is formatted as NTFS (NTFS stores internal metadata in the center of the volume, limiting the hidden volume to the second half).
+    2. The outer volume is fragmented.
+    3. The root directory of the outer volume has too many files or folders combined with a too-small cluster size.
+
+    **Solutions:**
+
+    - **Cause 1 (NTFS):** Reformat the outer volume as FAT and create the hidden volume within it. If the outer volume is too large for FAT (over 2 TB), split it into multiple smaller volumes.
+    - **Cause 2 (fragmentation):** Do not defragment the outer volume — this would damage plausible deniability. Instead, create a new outer volume.
+    - **Cause 3 (cluster size/root directory):** Reformat the outer volume using the default cluster size. Reduce the number of files and folders in the root directory, or increase the cluster size until the hidden volume size becomes acceptable.
+  </Accordion>
+
+  <Accordion title="Windows Backup cannot back up data to a VeraCrypt volume">
+    **Cause:** A bug in the Windows Backup tool prevents it from writing to a locally-mounted VeraCrypt volume.
+
+    **Workaround:**
+
+    <Steps>
+      <Step title="Mount the destination volume">
+        Mount the VeraCrypt volume where you want to store the backup.
+      </Step>
+      <Step title="Share the volume folder">
+        Right-click a folder on the mounted volume (or its drive letter) and select **Share with** > your user account. On Windows Vista, select **Share**.
+      </Step>
+      <Step title="Configure Windows Backup to use the network path">
+        In the Windows Backup tool, select the shared folder using its network path (for example, `\\ComputerName\ShareName`) as the backup destination.
+      </Step>
+      <Step title="Start the backup">
+        Run the backup as normal.
+      </Step>
+    </Steps>
+
+    Note: This workaround does not apply to Windows 7 Starter and Home editions.
+  </Accordion>
+
+  <Accordion title="File container shared over a network: 'Not enough server storage' or 'Not enough memory'">
+    **Probable cause:** The `IRPStackSize` value in the Windows registry is set too low.
+
+    **Solution:**
+
+    1. Open the Registry Editor (`regedit`).
+    2. Navigate to `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters`.
+    3. If the `IRPStackSize` key exists, increase its value to **16** or higher. If it does not exist, create a new **DWORD** value named `IRPStackSize` and set it to **16**.
+    4. Restart the computer.
+  </Accordion>
+
+  <Accordion title="macOS or Linux: volume mounts but files are not accessible">
+    **Probable causes:**
+
+    - The filesystem inside the volume uses a format not natively supported by the host OS (for example, NTFS on macOS without additional drivers).
+    - Mount point permissions prevent access.
+
+    **Solutions:**
+
+    - On macOS, install a third-party NTFS driver (such as NTFS-3G via Homebrew) to read and write NTFS-formatted VeraCrypt volumes.
+    - Check the permissions on the mount point directory. VeraCrypt mounts volumes as the current user by default, but on some Linux configurations the mount point may be owned by root.
+    - On Linux, use the `--fs-options=uid=$(id -u),gid=$(id -g)` mount options for FAT or exFAT volumes to ensure files are accessible under your user account.
+  </Accordion>
+</AccordionGroup>
+
+## Known issues and limitations
+
+<AccordionGroup>
+  <Accordion title="Windows Fast Startup and Hybrid Boot issues">
+    Windows 8 and Windows 10 introduced **Fast Startup** (also called Hybrid Boot), which is enabled by default. Fast Startup makes shutdown behave like hibernation rather than a full power-off. This has several effects on VeraCrypt:
+
+    - After a "shutdown" and restart, previously mounted volumes may still appear mounted without requiring a password — because the OS was never truly shut down.
+    - System Favorite volumes configured to mount at boot time may not mount after a Fast Startup shutdown.
+
+    <Warning>
+    Fast Startup can cause VeraCrypt volumes to appear accessible without authentication after a "shutdown," because the OS state (including mounted volume keys) is preserved in a hibernation-like file.
+    </Warning>
+
+    **Mitigation:** Disable Fast Startup on Windows. On Windows 10, go to **Control Panel > Power Options > Choose what the power buttons do** and uncheck **Turn on fast startup**.
+  </Accordion>
+
+  <Accordion title="Two drive letters assigned to one mounted volume">
+    On Windows, the Mount Manager cache can occasionally assign two drive letters to a single mounted VeraCrypt volume.
+
+    **Solution:**
+
+    Run the following command in an elevated (Administrator) command prompt before mounting any volume:
+
+    ```text
+    mountvol.exe /r
+    ```
+
+    If the issue persists after rebooting, open `regedit`, navigate to `HKEY_LOCAL_MACHINE\SYSTEM\MountedDevices`, and remove any entries containing "VeraCrypt" or "TrueCrypt" in their name or data value.
+  </Accordion>
+
+  <Accordion title="Cannot upgrade or repair Windows while system partition is encrypted">
+    If the system partition or drive is encrypted by VeraCrypt, you cannot upgrade Windows (for example, from Windows 10 to Windows 11) or repair the system from within the pre-boot environment using a Windows setup disk.
+
+    **Mitigation:** Decrypt the system partition before performing a major OS upgrade or repair. You can re-encrypt it afterward. Note that routine OS updates (security patches, service packs, and feature updates that run from within the running OS) work normally without decrypting.
+  </Accordion>
+
+  <Accordion title="Encrypted partitions cannot be resized">
+    VeraCrypt does not support resizing encrypted partition-hosted volumes after creation, with one exception: partitions on a fully encrypted system drive can be resized while the encrypted OS is running.
+
+    **Workaround:** Create a new, larger VeraCrypt volume, mount both volumes, and copy all files from the old volume to the new one.
+  </Accordion>
+
+  <Accordion title="Volume Shadow Copy Service not supported for non-system volumes">
+    The Windows Volume Shadow Copy Service (VSS) is supported only for partitions within the key scope of system encryption (such as a system partition encrypted by VeraCrypt). It is not supported for file-hosted containers or non-system partition-hosted volumes, because the required API documentation is not available.
+
+    This means you cannot use VSS-based backup tools to back up non-system VeraCrypt volumes directly. See [Security requirements](/security-requirements) for recommended backup procedures.
+  </Accordion>
+
+  <Accordion title="VeraCrypt hangs intermittently during mount or unmount">
+    On some Windows machines, VeraCrypt may hang briefly during mount or unmount operations. This is typically caused by a conflict between the VeraCrypt wait dialog and another installed application (such as a firewall with a UI overlay).
+
+    **Solution:** Disable the VeraCrypt wait dialog in preferences: go to **Settings > Preferences** and enable **Don't show wait message dialog when performing operations**.
+  </Accordion>
+
+  <Accordion title="System encryption not supported on dynamic disks or VHD boot volumes">
+    VeraCrypt does not support encrypting a system drive that has been converted to a Windows dynamic disk. System encryption is also not supported for operating systems installed within VHD files, except when booted using Microsoft Virtual PC or compatible virtual machine software.
+
+    If your drive is dynamic, convert it to a basic disk before using VeraCrypt system encryption.
+  </Accordion>
+</AccordionGroup>
+
+## Getting more help
+
+If none of the solutions above resolve your issue:
+
+- Check the [VeraCrypt GitHub issues tracker](https://github.com/veracrypt/VeraCrypt/issues) to see if your problem is a known bug or has a reported workaround.
+- Search the [VeraCrypt community forums](https://sourceforge.net/p/veracrypt/discussion/) for similar reports.
+- Review the [VeraCrypt FAQ](https://veracrypt.fr/en/FAQ.html) for additional guidance on common questions.
+
+When reporting an issue, include your VeraCrypt version, operating system version, and a description of the steps that reproduce the problem. If a crash occurred, use **Help > Analyze a System Crash** to collect information about the crash before reporting.

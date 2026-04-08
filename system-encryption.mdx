@@ -1,0 +1,129 @@
+---
+title: "System encryption"
+description: "Encrypt the Windows system partition or entire system drive so that every file, swap file, and log entry is protected before Windows boots."
+---
+
+System encryption protects the partition or drive where Windows is installed. Once enabled, VeraCrypt encrypts everything on the system drive — including temporary files, hibernation files, swap files, Windows registry entries, and application logs — all of which Windows may write without your knowledge.
+
+Unlike volume-level encryption, system encryption is always active. You cannot forget to mount it or accidentally leave sensitive data unprotected.
+
+## How pre-boot authentication works
+
+System encryption requires you to enter a password **before Windows loads**. This is called pre-boot authentication.
+
+The VeraCrypt Boot Loader replaces the standard Windows boot loader on the first track of your system drive. When you power on or restart your computer, the Boot Loader runs first, prompts you for your password, and only decrypts and hands control to Windows after verifying the password is correct.
+
+<Note>
+Because pre-boot authentication runs before any operating system is loaded, the password must be typed using the **US keyboard layout**, regardless of your language settings. VeraCrypt switches to US layout automatically when you set the password, so what you type will match what the Boot Loader expects.
+</Note>
+
+You can interrupt and resume encryption at any time. If you shut down mid-process, VeraCrypt picks up where it left off when you restart.
+
+## Supported operating systems
+
+System encryption currently supports:
+
+- Windows 11
+- Windows 10
+
+Windows RT, IA-64 editions, and Embedded/Tablet versions of Windows are not supported.
+
+## EFI vs. MBR boot mode
+
+Modern PCs use EFI (UEFI) boot mode. In EFI mode, VeraCrypt encrypts the Windows system partition. The small EFI system partition must remain unencrypted so the firmware can load the boot loader.
+
+Older systems use MBR (legacy) boot mode. In MBR mode, VeraCrypt can encrypt the entire system drive, including the Windows partition and all data partitions.
+
+## The VeraCrypt Rescue Disk
+
+During system encryption setup, VeraCrypt requires you to create a **Rescue Disk** before encryption begins. In EFI mode, this is a bootable USB drive. In MBR mode, it is a bootable CD/DVD (or USB drive using a separate utility).
+
+<Warning>
+Create the Rescue Disk and store it somewhere safe — separate from your computer. Without it, certain failure scenarios may make your encrypted system permanently inaccessible.
+</Warning>
+
+The Rescue Disk lets you recover from several failure modes:
+
+- **Boot Loader damaged** — Restore the VeraCrypt Boot Loader if it is corrupted by another program (such as activation software or a system update).
+- **Boot directly from the Rescue Disk** — Boot your encrypted system even if the Boot Loader on the hard drive is gone or you prefer not to keep it there.
+- **Master key or header damaged** — Restore the volume header and key data if VeraCrypt rejects a correct password due to data corruption.
+- **Windows damaged** — Permanently decrypt the system partition so you can repair Windows using installation media.
+- **MBR backup** — In MBR mode, the Rescue Disk also contains a backup of the original first drive track so you can restore the original boot loader if needed.
+
+<Note>
+An attacker who finds your Rescue Disk still cannot decrypt your system without your password. The Rescue Disk is only useful in combination with the correct password.
+</Note>
+
+Whenever you change your system encryption password, destroy the old Rescue Disk and create a new one via **System > Create Rescue Disk**. An old Rescue Disk still contains key data encrypted with the old password.
+
+## SSD and TRIM
+
+<Warning>
+On SSD drives, the TRIM operation can reveal which sectors are not in use. When system encryption is active, TRIM may allow an attacker to infer information about your encrypted data. Review the TRIM Operation documentation and consider disabling TRIM if this is a concern for your threat model.
+</Warning>
+
+## Hidden operating system
+
+If you need plausible deniability for the entire operating system — not just individual files — VeraCrypt supports a hidden operating system. You run two separate Windows installations, each with its own password, and there is no detectable evidence that the second installation exists.
+
+See [Plausible deniability](/plausible-deniability) for a full explanation.
+
+## Setting up system encryption
+
+<Steps>
+  <Step title="Open the system encryption wizard">
+    In VeraCrypt, select **System > Encrypt System Partition/Drive** from the menu. The System Encryption Wizard will open.
+  </Step>
+
+  <Step title="Choose normal or hidden">
+    Select **Normal** to encrypt your system partition in place. Select **Hidden** only if you intend to create a hidden operating system for plausible deniability (this is an advanced workflow).
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Choose what to encrypt">
+    In EFI mode, VeraCrypt encrypts the Windows system partition.
+
+    In MBR mode, you can choose to encrypt only the Windows partition, or the entire system drive including all other partitions.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Set your password">
+    Enter a strong pre-boot password and confirm it. Remember: you must type this password at every boot using the US keyboard layout.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Generate encryption keys">
+    Move your mouse randomly in the wizard window to collect entropy for key generation. Continue until the randomness bar turns green.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Create the Rescue Disk">
+    Follow the wizard instructions to create your Rescue Disk on a USB drive (EFI) or CD/DVD (MBR). The wizard verifies the Rescue Disk before proceeding.
+
+    Store the Rescue Disk somewhere safe and separate from your computer.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Wipe mode">
+    Choose a wipe mode for sectors during encryption. For most use cases, **None (fastest)** is sufficient. If you are concerned about forensic recovery of data that was previously unencrypted on the drive, choose a multi-pass wipe.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Pre-encryption test">
+    VeraCrypt performs a test reboot to verify the Boot Loader is working and you can enter your password correctly before it encrypts anything. Your computer will restart, the Boot Loader screen will appear, and you must enter your password to boot into Windows.
+
+    After the test boot succeeds, return to VeraCrypt and click **Encrypt** to start the actual encryption process.
+  </Step>
+
+  <Step title="Wait for encryption to complete">
+    VeraCrypt encrypts the partition in the background. You can use your computer normally while encryption is in progress. You can pause and resume at any time by restarting your computer.
+
+    When encryption finishes, your system partition is fully protected.
+  </Step>
+</Steps>

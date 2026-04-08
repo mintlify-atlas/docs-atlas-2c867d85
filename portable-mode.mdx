@@ -1,0 +1,100 @@
+---
+title: "Portable mode"
+description: "Run VeraCrypt directly from a USB drive or folder without installing it on the host operating system."
+---
+
+Portable mode lets you run VeraCrypt without installing it on the host machine. This is useful when you carry VeraCrypt on a USB stick along with your encrypted volumes and need to mount them on computers where VeraCrypt is not installed.
+
+<Note>
+Portable mode is a Windows-only feature. On Linux and macOS, VeraCrypt is always run from its installed binaries and does not have an equivalent portable mode.
+</Note>
+
+---
+
+## Requirements and limitations
+
+Even in portable mode, VeraCrypt requires administrator privileges. Mounting an encrypted volume means loading the VeraCrypt kernel driver, which requires elevated access.
+
+<Note>
+The VeraCrypt driver (`veracrypt.sys`) is loaded into the Windows kernel even when running in portable mode. It is not possible to mount volumes without the driver running. This means a standard (non-admin) user account cannot use VeraCrypt in portable mode — or at all — without administrator assistance.
+</Note>
+
+Be aware of the following additional limitation:
+
+**Registry traces**: Even in portable mode, Windows may record evidence that VeraCrypt was run. Registry entries created during driver loading can reveal that VeraCrypt was executed and that a volume was mounted, even after you remove the files. If leaving no trace on the host system is critical to your threat model, review the VeraCrypt FAQ for mitigation options.
+
+---
+
+## How to run VeraCrypt in portable mode
+
+There are two methods.
+
+### Method 1: Extract and run directly
+
+<Steps>
+  <Step title="Download the VeraCrypt installer">
+    Download the self-extracting VeraCrypt installer package from the official VeraCrypt website.
+  </Step>
+  <Step title="Run the installer in extract mode">
+    Launch the installer. On the second page of the setup wizard, click **Extract** instead of **Install**.
+  </Step>
+  <Step title="Choose a destination">
+    Choose a folder on your USB drive or any portable storage device as the extraction destination.
+  </Step>
+  <Step title="Run VeraCrypt.exe directly">
+    Open the extraction folder and run `VeraCrypt.exe` directly. VeraCrypt starts in portable mode without installing anything on the host system.
+  </Step>
+</Steps>
+
+### Method 2: Traveler Disk Setup
+
+The Traveler Disk Setup feature creates a portable VeraCrypt disk with optional autorun support. Use this method if you want to configure automatic mounting when the USB device is inserted.
+
+<Steps>
+  <Step title="Open Traveler Disk Setup">
+    In the VeraCrypt main window, select **Tools > Traveler Disk Setup**.
+  </Step>
+  <Step title="Select the target drive">
+    In the dialog, browse to the root folder of the USB drive (or any other removable device) that you want to set up as a traveler disk.
+  </Step>
+  <Step title="Configure options">
+    Choose which files to include and configure the AutoRun behavior (see below).
+  </Step>
+  <Step title="Click Create">
+    VeraCrypt copies the necessary files to the target drive.
+  </Step>
+</Steps>
+
+---
+
+## Traveler Disk options
+
+### Include Volume Creation Wizard
+
+Check this option if you want to be able to create new VeraCrypt volumes from the traveler disk. Leaving it unchecked saves space on the disk.
+
+### AutoRun configuration
+
+You can configure the traveler disk to automatically launch VeraCrypt or mount a specific volume when the device is inserted. VeraCrypt writes an `autorun.inf` file to the root of the disk.
+
+The `autorun.inf` file must be in the root directory of the disk (for example, `G:\autorun.inf`) for auto-run to work.
+
+<Note>
+AutoRun only works for removable media such as CD/DVD and USB devices when AutoPlay is enabled in the Windows operating system. Depending on the Windows version and system configuration, AutoRun may be disabled by default for USB storage devices. If AutoRun does not trigger, launch `VeraCrypt.exe` manually from the traveler disk.
+</Note>
+
+---
+
+## Driver behavior in portable mode
+
+When you exit VeraCrypt in portable mode, the driver is normally unloaded automatically — but only under specific conditions:
+
+- All instances of the VeraCrypt main application and Volume Creation Wizard must be closed.
+- No VeraCrypt volumes must be mounted.
+
+In two situations, the driver may **not** unload when you close VeraCrypt:
+
+1. You force-unmounted a volume while VeraCrypt was running in portable mode.
+2. You mounted a writable NTFS-formatted volume on Windows Vista or later.
+
+In these cases, the driver remains loaded until you shut down or restart the system. This is intentional — it prevents Windows bugs that would make it impossible to restart VeraCrypt while applications still hold references to the unmounted volume's device path.

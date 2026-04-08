@@ -1,0 +1,156 @@
+---
+title: "Data leaks"
+description: "Understand how the operating system and applications can leak data from your encrypted volumes, and how to reduce the risk."
+---
+
+Mounting a VeraCrypt volume does not mean that all activity involving your sensitive data is protected. While data inside the encrypted volume is secure when the volume is unmounted, the operating system and applications routinely write information about your files — and sometimes the files themselves — to unencrypted locations outside the volume.
+
+<Warning>
+When a VeraCrypt volume is mounted, the OS and third-party applications may write unencrypted information about the data stored in the volume to unencrypted partitions. This includes file names, recently accessed file lists, search indexes, and the content of files themselves.
+</Warning>
+
+## OS-level tracking and metadata leaks
+
+### Recently used files and shell history
+
+Windows automatically records large amounts of potentially sensitive data about files you access. Even if the files themselves are stored inside an encrypted volume, Windows stores records of their names and locations in the unencrypted system registry and shell metadata.
+
+<Warning>
+Windows uses a set of registry keys called "shellbags" to store the name, size, view, icon, and position of every folder you open in Explorer — including folders inside mounted VeraCrypt volumes. This data is written to the unencrypted system registry and persists after you unmount the volume.
+
+On Windows 7, shellbag data is stored under:
+`HKEY_USERS\{USERID}\Local Settings\Software\Microsoft\Windows\Shell\`
+</Warning>
+
+Windows also maintains lists of recently opened files for the Start Menu, application jump lists, and the **Recent Items** folder. These lists record file names and paths from inside mounted VeraCrypt volumes and persist on the unencrypted system drive.
+
+<Tip>
+Regularly clear recently used files and shell history on Windows. Third-party privacy tools can automate this. When plausible deniability is required, consider using a hidden operating system, which provides automatic protection against these leaks.
+</Tip>
+
+### Windows Event Log (NTFS volumes)
+
+Starting with Windows 8, every time you mount a VeraCrypt volume formatted with NTFS, Windows writes an **Event ID 98** entry to the system event log. This log entry contains the internal device name of the mounted volume (for example, `\\device\VeraCryptVolumeXX`), which reveals that a VeraCrypt volume was mounted and when.
+
+<Warning>
+The Windows system event log is stored on the unencrypted system partition. Event ID 98 entries reveal that VeraCrypt volumes were mounted, even after you unmount them and lock the volume.
+</Warning>
+
+<Tip>
+To avoid this event log entry, mount VeraCrypt volumes **as removable media** rather than as fixed disks. In the VeraCrypt mount options dialog, check **Mount volume as removable medium** before mounting.
+</Tip>
+
+### Search indexing
+
+If you have Windows Search or any other file indexing tool enabled, the indexer may scan files inside mounted VeraCrypt volumes and store their names, contents, or metadata in an index database on the unencrypted system drive.
+
+<Tip>
+Exclude mounted VeraCrypt volume drive letters from your search indexer's scope. In Windows, go to **Control Panel > Indexing Options > Modify** and remove any drive letters used by VeraCrypt volumes.
+</Tip>
+
+### Thumbnails and preview caches
+
+When you open a folder containing images or documents inside a mounted VeraCrypt volume, Windows and many file manager applications generate thumbnail previews and cache them on the unencrypted system drive. These cached thumbnails persist after you close the folder and unmount the volume.
+
+<Warning>
+Thumbnail caches stored on the unencrypted system drive can reveal the contents of images and document previews from inside your encrypted volume — even after the volume is unmounted.
+</Warning>
+
+<Tip>
+Disable thumbnail caching in Windows Explorer: go to **Folder Options > View** and check **Always show icons, never thumbnails**. Also periodically delete the thumbnail cache using Disk Cleanup.
+</Tip>
+
+### Temporary files from applications
+
+Most applications write temporary files to the system's temp directory (`%TEMP%` or `/tmp`) during normal operation. If you open a file from a VeraCrypt volume in an application, that application may write a temporary copy to the unencrypted temp directory. Some applications (including word processors and IDEs) also write auto-save and recovery files.
+
+<Warning>
+Temporary files and auto-save files written to the unencrypted system drive expose decrypted contents of your files — even if the originals are stored inside a VeraCrypt volume.
+</Warning>
+
+<Tip>
+After working with sensitive files, manually clear the system temp directory. Configure applications that support it (such as Microsoft Office) to store temporary files and recovery files on the encrypted volume itself.
+</Tip>
+
+### Windows Volume Shadow Copies
+
+Windows can create automatic shadow copies (snapshots) of volumes through the Volume Shadow Copy Service (VSS). If shadow copies are enabled for the drive where a VeraCrypt file container is stored, Windows may snapshot the container at various points in time. However, VeraCrypt volumes that are not on a system-encrypted drive are not covered by shadow copy encryption.
+
+<Warning>
+Volume shadow copies of a VeraCrypt file container are copies of the encrypted container file itself — not the plaintext inside. An attacker who obtains an old shadow copy cannot decrypt it without your password. However, shadow copies can reveal that the container's size or modification date changed, which may leak information about your usage patterns.
+</Warning>
+
+<Tip>
+If you are concerned about shadow copies, disable VSS for the drive that stores your VeraCrypt containers, or store containers on a partition with VSS disabled.
+</Tip>
+
+## Data leaks through system files
+
+### Hibernation file
+
+When you hibernate a computer that has VeraCrypt volumes mounted, the entire RAM — including master encryption keys and any decrypted file contents — is written to the hibernation file on the hard drive. If the hibernation file is not on an encrypted partition, an attacker who obtains the drive can extract your encryption keys from it.
+
+<Warning>
+An unencrypted hibernation file can expose master keys for all mounted VeraCrypt volumes, cached passwords, and decrypted file contents that were in RAM at the time of hibernation. This effectively bypasses all VeraCrypt encryption.
+</Warning>
+
+**Mitigation:** Encrypt the system partition using VeraCrypt system encryption. When the hibernation file is on the encrypted system partition, it is encrypted before being written to disk. Alternatively, disable hibernation during sessions where you work with sensitive data.
+
+See [Physical security](/physical-security) for a full discussion.
+
+### Paging file (swap file)
+
+Windows uses a paging file to extend virtual memory. Sensitive data — including decrypted file contents loaded from a VeraCrypt volume — can be written to the paging file on the unencrypted system drive without any indication.
+
+<Warning>
+VeraCrypt cannot prevent the contents of files opened in RAM from being written to the paging file. If the paging file is on an unencrypted partition, an attacker with access to the drive can read this data directly.
+</Warning>
+
+**Mitigation:** Encrypt the system partition and ensure all paging files are on partitions covered by system encryption. See [Physical security](/physical-security) for configuration steps.
+
+### Memory dump files
+
+When a system crash occurs, Windows may write a memory dump file (crash dump) to disk. Like the paging file and hibernation file, this dump can contain master keys, cached passwords, and decrypted file contents from RAM.
+
+<Warning>
+Memory dump files written to an unencrypted partition expose all sensitive RAM contents at the time of the crash, including VeraCrypt master keys.
+</Warning>
+
+**Mitigation:** Use system encryption to ensure memory dump files are written to the encrypted system drive, or disable memory dump file generation during sensitive sessions. See [Physical security](/physical-security) for configuration steps.
+
+## VeraCrypt protections for RAM data
+
+### RAM encryption
+
+Starting with version 1.24, VeraCrypt includes an optional mechanism to encrypt master keys and cached passwords while they are stored in RAM. This reduces the exposure of these values to cold boot attacks and memory dump analysis.
+
+<Tip>
+Enable RAM encryption in **Settings > Performance/Driver Configuration > Encrypt master keys and cached passwords stored in RAM**. Be aware that this adds a performance overhead of approximately 5–15% and disables Windows hibernation.
+</Tip>
+
+### Memory protection and automatic unmount
+
+VeraCrypt can erase master keys from RAM when you unmount a non-system volume. For system volumes, this is not possible while the OS is running (unmounting the system volume would cause a blue screen).
+
+You can also configure VeraCrypt to automatically unmount volumes after a period of inactivity or when specific system events occur:
+
+<Tip>
+Go to **Settings > Preferences > Auto-Dismount** to configure automatic unmounting when the computer is idle, the screensaver activates, or the system enters power-saving mode. This limits the window during which master keys are present in RAM.
+</Tip>
+
+Additionally, VeraCrypt 1.24 and later can erase master keys from RAM when a new device is connected to the PC (configurable in **System > System Settings**), which provides protection against certain hardware-based cold boot attack setups.
+
+## Preventing data leaks: overall approach
+
+The most effective way to prevent OS-level data leaks is to encrypt the system partition using VeraCrypt system encryption, so that all OS-managed files — including the hibernation file, paging file, memory dump files, shell metadata, and temp files — are written to an encrypted partition.
+
+<Tip>
+If you cannot use system encryption, consider using a "live CD" operating system booted from read-only media. A live OS writes all system data to a RAM disk, which is lost when the computer is shut down. This prevents any persistent unencrypted data from being written to the drive.
+</Tip>
+
+If plausible deniability is required, creating a hidden operating system provides automatic data leak protection for all OS-managed files.
+
+## Related pages
+
+- [Physical security](/physical-security) — hardware attacks, cold boot, and RAM data in detail
+- [Security requirements](/security-requirements) — the full set of requirements for secure VeraCrypt use

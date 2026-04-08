@@ -1,0 +1,551 @@
+---
+title: "Command line usage"
+description: "Use VeraCrypt from the terminal or command prompt to mount, unmount, and create volumes without the graphical interface."
+---
+
+VeraCrypt supports full command-line operation on all platforms. You can mount, unmount, create volumes, manage headers, and control nearly every feature without opening the GUI.
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    The `veracrypt` binary accepts long-form flags prefixed with `--`. Run `veracrypt --help` or `veracrypt -h` for the full reference.
+
+    ```bash
+    veracrypt [options] [volume]
+    ```
+  </Tab>
+  <Tab title="Windows">
+    `VeraCrypt.exe` accepts slash-prefixed switches. Volume creation uses the separate `VeraCrypt Format.exe` binary.
+
+    ```shell
+    veracrypt.exe [switches] [volume]
+    "C:\Program Files\VeraCrypt\VeraCrypt Format.exe" [switches]
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Common operations
+
+### Mount a volume
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    # Mount with a password prompt
+    veracrypt /path/to/volume /mnt/veracrypt1
+
+    # Mount with password supplied directly (use with caution — visible in shell history)
+    veracrypt --password="MyPassword" /path/to/volume /mnt/veracrypt1
+
+    # Mount read-only
+    veracrypt --mount-options=readonly /path/to/volume /mnt/veracrypt1
+
+    # Mount using a keyfile
+    veracrypt --keyfiles=/path/to/keyfile.dat /path/to/volume /mnt/veracrypt1
+
+    # Mount in text (non-GUI) mode
+    veracrypt --text /path/to/volume /mnt/veracrypt1
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    # Mount with a password prompt; assign to first free drive letter
+    veracrypt.exe /q /v d:\myvolume.vc
+
+    # Mount to a specific drive letter with password
+    veracrypt.exe /v myvolume.vc /l x /p MyPassword /a /q
+
+    # Mount and open Explorer window with a beep
+    veracrypt.exe /v myvolume.tc /l x /a /p MyPassword /e /b
+
+    # Mount a device partition
+    veracrypt.exe /q /v \Device\Harddisk1\Partition3 /l m
+    ```
+  </Tab>
+</Tabs>
+
+### Unmount a volume
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    # Unmount a specific volume by mount point
+    veracrypt --dismount /mnt/veracrypt1
+
+    # Unmount all mounted VeraCrypt volumes
+    veracrypt --dismount
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    # Unmount the volume on drive X
+    veracrypt.exe /q /u x
+
+    # Unmount all mounted VeraCrypt volumes
+    veracrypt.exe /q /u
+
+    # Force unmount (bypass open files)
+    veracrypt.exe /q /u x /f
+    ```
+  </Tab>
+</Tabs>
+
+### Create a volume (file container)
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    # Create interactively in text mode
+    veracrypt --text --create /path/to/newvolume.vc
+
+    # Create non-interactively (scripted)
+    veracrypt --text --create /path/to/newvolume.vc \
+      --size=100M \
+      --password=MyPassword \
+      --encryption=AES \
+      --hash=sha-512 \
+      --filesystem=ext4 \
+      --pim=0 \
+      --keyfiles=""
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    # Create a 10 MB FAT container
+    "C:\Program Files\VeraCrypt\VeraCrypt Format.exe" ^
+      /create c:\Data\test.hc ^
+      /password test ^
+      /hash sha512 ^
+      /encryption serpent ^
+      /filesystem FAT ^
+      /size 10M ^
+      /force
+
+    # Create a 2 GB AES container with SHA-512
+    "C:\Program Files\VeraCrypt\VeraCrypt Format.exe" ^
+      /create c:\Data\archive.vc ^
+      /password "My Secret Password" ^
+      /hash sha-512 ^
+      /encryption AES ^
+      /filesystem NTFS ^
+      /size 2G ^
+      /force
+    ```
+  </Tab>
+</Tabs>
+
+### Auto-mount all device-hosted volumes
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    veracrypt --text --auto-mount=devices
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    veracrypt.exe /q /a devices
+    ```
+  </Tab>
+</Tabs>
+
+### Mount all favorites
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    veracrypt --text --auto-mount=favorites
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    veracrypt.exe /q /a favorites
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## Full flag reference
+
+### Mounting and dismounting
+
+<AccordionGroup>
+  <Accordion title="--volume / /v — specify volume path">
+    <ParamField path="--volume" type="string">
+      Path to the VeraCrypt volume file or device to mount.
+
+      On Windows, you can also specify a Volume ID: `/v ID:53B9A8D59CC84264004DA8728FC8F3E2EE6C130145ABD3835695C29FD601EDCA`.
+
+      Device path example (Windows): `/v \Device\Harddisk1\Partition3`
+
+      Device path example (Linux): `veracrypt /dev/sdb1 /mnt/point`
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--mount — mount a volume (Linux/macOS)">
+    <ParamField path="--mount" type="string">
+      Mount the specified volume to the given mount point. On Linux and macOS, the mount point is provided as a positional argument after the volume path.
+
+      ```bash
+      veracrypt /path/to/volume /mnt/veracrypt1
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--dismount / /u — unmount">
+    <ParamField path="--dismount" type="string">
+      Unmount the volume at the given mount point (Linux/macOS) or drive letter (Windows). Omit the argument to unmount all mounted VeraCrypt volumes.
+
+      <Tabs>
+        <Tab title="Linux / macOS">
+          ```bash
+          veracrypt --dismount /mnt/veracrypt1
+          veracrypt --dismount  # unmount all
+          ```
+        </Tab>
+        <Tab title="Windows">
+          ```shell
+          veracrypt.exe /u x    # unmount drive X
+          veracrypt.exe /u      # unmount all
+          ```
+        </Tab>
+      </Tabs>
+
+      `/dismount` or `/d` is deprecated on Windows. Use `/unmount` or `/u` instead.
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--auto-mount / /a — auto-mount devices or favorites">
+    <ParamField path="--auto-mount" type="string">
+      Auto-mount volumes. Accepted values: `devices`, `favorites`.
+
+      <Tabs>
+        <Tab title="Linux / macOS">
+          ```bash
+          veracrypt --auto-mount=devices
+          veracrypt --auto-mount=favorites
+          ```
+        </Tab>
+        <Tab title="Windows">
+          ```shell
+          veracrypt.exe /a devices
+          veracrypt.exe /a favorites
+          ```
+        </Tab>
+      </Tabs>
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--slot / /l — drive letter or slot number">
+    <ParamField path="--slot" type="string">
+      Slot number (Linux/macOS) or drive letter (Windows) to assign to the mounted volume.
+
+      On Windows, when `/l` is omitted and `/a` is used, the first free drive letter is assigned automatically.
+
+      ```shell
+      veracrypt.exe /v myvolume.vc /l m  # mount as M:
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--force / /f — force unmount or overwrite">
+    <ParamField path="--force" type="boolean">
+      When used with dismount: forces unmount even if files are open on the volume. When used with volume creation: forces overwrite without user confirmation.
+
+      ```shell
+      veracrypt.exe /u x /f   # force unmount drive X
+      ```
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+### Authentication
+
+<AccordionGroup>
+  <Accordion title="--password / /p — volume password">
+    <ParamField path="--password" type="string">
+      The password for the volume. Enclose passwords containing spaces in quotes.
+
+      <Warning>
+        Passing a password on the command line may expose it to other processes through the process list and shell history. Use interactive prompts where possible.
+      </Warning>
+
+      <Tabs>
+        <Tab title="Linux / macOS">
+          ```bash
+          veracrypt --password="MyPassword" /path/to/volume /mnt/point
+          ```
+        </Tab>
+        <Tab title="Windows">
+          ```shell
+          veracrypt.exe /v myvolume.vc /l x /p "My Password"
+          ```
+        </Tab>
+      </Tabs>
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--pim — Personal Iterations Multiplier">
+    <ParamField path="--pim" type="number">
+      A positive integer that controls the number of PBKDF2 iterations used during key derivation. Higher PIM values increase security but slow down mounting. A PIM of `0` uses the default iteration count.
+
+      ```bash
+      veracrypt --pim=500 /path/to/volume /mnt/point
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--keyfiles / /k — keyfiles">
+    <ParamField path="--keyfiles" type="string">
+      Path to a keyfile or a directory to search for keyfiles. Specify multiple times for multiple keyfiles.
+
+      To use a keyfile stored on a security token:
+      ```
+      token://slot/SLOT_NUMBER/file/FILE_NAME
+      ```
+
+      <Tabs>
+        <Tab title="Linux / macOS">
+          ```bash
+          veracrypt --keyfiles=/path/to/keyfile.dat \
+                    --keyfiles=/path/to/keydir \
+                    /path/to/volume /mnt/point
+          ```
+        </Tab>
+        <Tab title="Windows">
+          ```shell
+          veracrypt.exe /v vol.vc /l x /k c:\keyfile1.dat /k d:\KeyfileDir
+          ```
+        </Tab>
+      </Tabs>
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--truecrypt / /tc — TrueCrypt compatibility mode">
+    <ParamField path="--truecrypt" type="boolean">
+      Enable TrueCrypt compatibility mode. Allows mounting volumes created with TrueCrypt 6.x and 7.x.
+
+      <Tabs>
+        <Tab title="Linux / macOS">
+          ```bash
+          veracrypt --truecrypt /path/to/tc-volume /mnt/point
+          ```
+        </Tab>
+        <Tab title="Windows">
+          ```shell
+          veracrypt.exe /tc /v oldvolume.tc /l x
+          ```
+        </Tab>
+      </Tabs>
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+### Volume creation
+
+<AccordionGroup>
+  <Accordion title="--create — create a volume (Linux/macOS)">
+    <ParamField path="--create" type="string">
+      Create a new volume at the specified path. Use `--text` to run in non-interactive mode.
+
+      ```bash
+      veracrypt --text --create /path/to/newvolume.vc
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="/create — create a container (Windows)">
+    <ParamField path="/create" type="string">
+      Create a new file container at the specified path. Used with `VeraCrypt Format.exe`.
+
+      ```shell
+      "C:\Program Files\VeraCrypt\VeraCrypt Format.exe" /create c:\Data\vol.vc /password test /size 100M /filesystem FAT /force
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--size / /size — container size">
+    <ParamField path="--size" type="string">
+      Size of the container to create. Accepts a number in bytes, or a number followed by `K`, `M`, `G`, or `T`.
+
+      ```bash
+      --size=100M   # 100 megabytes
+      --size=2G     # 2 gigabytes
+      ```
+
+      ```shell
+      /size 500M
+      /size 1T
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--encryption / /encryption — encryption algorithm">
+    <ParamField path="--encryption" type="string">
+      Encryption algorithm to use when creating a volume. Defaults to AES if not specified.
+
+      Accepted values (case-insensitive): `AES`, `Serpent`, `Twofish`, `Camellia`, `Kuznyechik`, `AES(Twofish)`, `AES(Twofish(Serpent))`, `Serpent(AES)`, `Serpent(Twofish(AES))`, `Twofish(Serpent)`, `Camellia(Kuznyechik)`, `Kuznyechik(Twofish)`, `Camellia(Serpent)`, `Kuznyechik(AES)`, `Kuznyechik(Serpent(Camellia))`.
+
+      ```bash
+      veracrypt --text --create /path/vol.vc "--encryption=AES(Twofish)" --size=200M
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--hash / /hash — hash algorithm">
+    <ParamField path="--hash" type="string">
+      Hash (PRF) algorithm for key derivation. When omitted during mounting, VeraCrypt tries all algorithms, which increases mount time.
+
+      Accepted values: `sha256`, `sha-256`, `sha512`, `sha-512`, `whirlpool`, `blake2s`, `blake2s-256`.
+
+      ```bash
+      veracrypt --hash=sha-512 --text --create /path/vol.vc
+      ```
+
+      ```shell
+      veracrypt.exe /v vol.vc /l x /hash sha512
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--filesystem / /filesystem — filesystem type">
+    <ParamField path="--filesystem" type="string">
+      Filesystem to format inside the new volume.
+
+      Linux/macOS values: `FAT`, `exFAT`, `NTFS`, `ext2`, `ext3`, `ext4`, `Btrfs`, `none`.
+
+      Windows values: `None`, `FAT`, `NTFS`, `ExFAT`, `ReFS`.
+
+      ```bash
+      veracrypt --text --create /path/vol.vc --filesystem=ext4 --size=1G
+      ```
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+### Header management
+
+<AccordionGroup>
+  <Accordion title="--backup-headers — back up volume headers">
+    <ParamField path="--backup-headers" type="string">
+      Back up the volume headers to an external file. Store this backup in a safe location separate from the volume. If the primary headers are damaged, you can restore them from this file.
+
+      ```bash
+      veracrypt --backup-headers=/path/to/backup.hdr /path/to/volume
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--restore-headers — restore volume headers">
+    <ParamField path="--restore-headers" type="string">
+      Restore volume headers from an external backup file or from the embedded backup header inside the volume.
+
+      ```bash
+      veracrypt --restore-headers /path/to/volume
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--change-password — change volume password">
+    <ParamField path="--change-password" type="string">
+      Change the password (and optionally the PIM, keyfiles, or hash algorithm) of an existing volume.
+
+      ```bash
+      veracrypt --text --change-password /path/to/volume
+      ```
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+### Behavior and output
+
+<AccordionGroup>
+  <Accordion title="--text / /help — text mode and help">
+    <ParamField path="--text" type="boolean">
+      Run VeraCrypt in text (non-GUI) mode. Required for scripted or headless operation on Linux and macOS.
+
+      ```bash
+      veracrypt --text --mount /path/to/volume /mnt/point
+      ```
+    </ParamField>
+
+    <ParamField path="/help" type="boolean">
+      Display command-line help on Windows.
+
+      ```shell
+      veracrypt.exe /help
+      veracrypt.exe /?
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--quit / /q — quit after action">
+    <ParamField path="--quit" type="boolean">
+      Perform the requested action and exit without showing the main window.
+
+      On Windows, `/q preferences` loads/saves settings. `/q background` starts the VeraCrypt background task (tray icon).
+
+      ```shell
+      veracrypt.exe /q /v d:\myvolume.vc
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="--list / /l — list mounted volumes">
+    <ParamField path="--list" type="boolean">
+      List all currently mounted VeraCrypt volumes.
+
+      ```bash
+      veracrypt --list
+      ```
+
+      ```shell
+      veracrypt.exe /l
+      ```
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="/m — mount options (Windows)">
+    <ParamField path="/m" type="string">
+      Specify one or more mount options. Can be specified multiple times.
+
+      | Value | Effect |
+      |---|---|
+      | `ro` or `readonly` | Mount as read-only |
+      | `rm` or `removable` | Mount as removable medium |
+      | `ts` or `timestamp` | Do not preserve container modification timestamp |
+      | `sm` or `system` | Mount without pre-boot authentication |
+      | `bk` or `headerbak` | Mount using embedded backup header |
+      | `recovery` | Skip checksum verification (emergency only) |
+      | `label=LabelValue` | Set drive label in Explorer (max 32 chars for NTFS, 11 for FAT) |
+      | `noattach` | Create virtual device without attaching to a drive letter |
+
+      ```shell
+      veracrypt.exe /v vol.vc /l x /m ro /m ts
+      ```
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Windows full syntax reference
+
+```shell
+VeraCrypt.exe [/tc] [/hash {sha256|sha-256|sha512|sha-512|whirlpool|blake2s|blake2s-256}]
+  [/a [devices|favorites]] [/b] [/c [y|n|f]] [/u [drive letter]] [/e] [/f]
+  [/h [y|n]] [/k keyfile] [/l drive letter]
+  [/m {bk|rm|recovery|ro|sm|ts|noattach}] [/p password] [/pim value]
+  [/q [background|preferences]] [/s] [/tokenlib path] [/v volume] [/w]
+```
+
+```shell
+"VeraCrypt Format.exe" [/n] [/create path] [/size number[K|M|G|T]]
+  [/p password] [/encryption algorithm] [/hash algorithm]
+  [/filesystem {None|FAT|NTFS|ExFAT|ReFS}] [/dynamic] [/force] [/silent]
+  [/quick] [/noisocheck]
+```
+
+The order of switches does not matter.

@@ -1,0 +1,225 @@
+---
+title: "Mounting volumes"
+description: "Mount and unmount VeraCrypt file containers and partition/device-hosted volumes on Windows, macOS, and Linux."
+---
+
+Mounting a VeraCrypt volume makes its decrypted contents available as a virtual drive. All encryption and decryption happens in RAM in real time — no unencrypted data is written to disk.
+
+## Mounting a file container
+
+<Tabs>
+  <Tab title="Windows">
+    <Steps>
+      <Step title="Select a drive letter">
+        In the VeraCrypt main window, click an unused drive letter in the list (for example, **M:**).
+      </Step>
+      <Step title="Select the container file">
+        Click **Select File** and browse to your `.vc` container file. Click **Open**.
+      </Step>
+      <Step title="Mount">
+        Click **Mount**. Enter your password (and keyfiles, if applicable) in the dialog that appears. Click **OK**.
+      </Step>
+      <Step title="Access the volume">
+        The volume appears in the VeraCrypt drive list and as a regular drive in Windows Explorer. Open it like any other drive.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Linux / macOS">
+    <Steps>
+      <Step title="Select the container file">
+        In the VeraCrypt main window, click **Select File** and browse to your container file. Click **Open**.
+      </Step>
+      <Step title="Choose a slot">
+        Click an unused slot number in the list.
+      </Step>
+      <Step title="Mount">
+        Click **Mount**. Enter your password and keyfiles when prompted. Click **OK**.
+      </Step>
+      <Step title="Access the volume">
+        The volume is mounted at `/media/veracrypt<slot>` on Linux (for example, `/media/veracrypt1`) or at `/Volumes/untitled` on macOS. You can also specify a custom mount point in mount options.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+---
+
+## Mounting a partition or device-hosted volume
+
+<Tabs>
+  <Tab title="Windows">
+    <Steps>
+      <Step title="Select a drive letter">
+        Click an unused drive letter in the VeraCrypt list.
+      </Step>
+      <Step title="Select the device">
+        Click **Select Device** and choose the partition or drive you want to mount. Click **OK**.
+      </Step>
+      <Step title="Mount">
+        Click **Mount**, enter your password, and click **OK**.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Linux / macOS">
+    <Steps>
+      <Step title="Select a slot">
+        Click an unused slot in the VeraCrypt list.
+      </Step>
+      <Step title="Select the device">
+        Click **Select Device** and choose the partition (for example, `/dev/sdb1`). Click **OK**.
+      </Step>
+      <Step title="Mount">
+        Click **Mount**, enter your password, and click **OK**. You may be prompted for your system (sudo) password because mounting a device requires administrator privileges.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+---
+
+## Auto-mount
+
+### Auto-mount all device-hosted volumes
+
+VeraCrypt can scan all connected block devices and automatically mount any VeraCrypt volumes it finds.
+
+- **Windows**: Click **Auto-Mount Devices** in the main window. VeraCrypt prompts for a password and tries it against all accessible partitions and drives.
+- **Linux / macOS**: Use the `--auto-mount=devices` flag from the command line.
+
+This is useful when you have multiple encrypted drives and do not want to mount each one manually.
+
+### Auto-mount favorites
+
+If you have configured [favorite volumes](#favorite-volumes), you can mount all of them at once:
+
+- **Windows**: Select **Favorites > Mount Favorite Volumes** or press the **Mount Favorite Volumes** hotkey you have configured in **Settings > Hot Keys**.
+- **Command line**: Use the `/a favorites` switch (Windows) or `--auto-mount=favorites` (Linux/macOS).
+
+---
+
+## Mount options
+
+Open mount options by clicking **Mount Options** in the password entry dialog before mounting. You can also hold **Ctrl** while clicking **Mount** to open mount options even when a cached password would otherwise skip the prompt.
+
+Default mount options can be set in **Settings > Preferences**.
+
+### Read-only
+
+When **Mount volume as read-only** is enabled, VeraCrypt does not allow any data to be written to the mounted volume. The volume's container or partition is opened with read-only access to the underlying storage.
+
+Use this option when you need to access a volume from an untrusted system and want to ensure the volume cannot be modified.
+
+### Removable medium
+
+When **Mount volume as removable medium** is enabled, the operating system treats the volume like a removable device (for example, a USB stick) rather than a fixed disk. This disables certain filesystem caching behaviors and changes how the volume appears in disk management tools.
+
+### No filesystem cache
+
+<Tabs>
+  <Tab title="Windows">
+    The **Do not cache passwords in driver memory** option in the password dialog prevents VeraCrypt from storing your password in driver memory after mounting. By default, caching is enabled so that multiple volumes can be mounted without re-entering the password.
+
+    To clear the cache at any time, click **Wipe Cache** in the main window or use the `/w` command-line switch.
+  </Tab>
+  <Tab title="Linux / macOS">
+    Pass `--no-filesystem-cache` when mounting from the command line to disable the kernel's disk read cache for the mounted volume. This reduces information leakage from the cache but has a significant performance impact.
+  </Tab>
+</Tabs>
+
+### Backup header
+
+All VeraCrypt volumes store an embedded backup header at the end of the volume. If the primary header is damaged, enable **Use backup header embedded in volume if available** in mount options. VeraCrypt will attempt to mount using the backup header.
+
+<Note>
+If the header is damaged, you can also repair it without this option by selecting **Tools > Restore Volume Header**.
+</Note>
+
+### Mount without pre-boot authentication
+
+Enable **Mount partition using system encryption without pre-boot authentication** to mount a partition that is within the key scope of system encryption but belongs to a different OS that is currently not running. This is useful for backup and repair operations on an encrypted system drive.
+
+---
+
+## Unmounting
+
+### Normal unmount
+
+To unmount a volume normally, select it in the VeraCrypt list and click **Dismount** (or **Unmount**). VeraCrypt performs the following steps:
+
+1. Requests Windows to lock the volume, stopping further I/O.
+2. Requests Windows to gracefully eject the volume.
+3. Instructs the Mount Manager to unmount the volume.
+4. Removes the drive letter assignment.
+5. Deletes the virtual device and erases the encryption keys from RAM.
+
+Steps 1 and 2 may fail if files on the volume are still open — including files held open by the OS cache even after all user applications have closed them.
+
+### Force unmount
+
+If a normal unmount fails because files are still open, VeraCrypt shows a prompt offering to force unmount. Force unmount skips steps 1 and 2 and proceeds regardless of open files.
+
+<Warning>
+Force unmount can cause data loss or filesystem corruption if files are still being written or if the I/O cache has not been fully flushed. Always close all applications using files on the volume and wait a moment before force unmounting. This is analogous to yanking a USB drive without ejecting it first.
+
+Encryption keys are erased from RAM on successful completion of either a normal or force unmount.
+</Warning>
+
+You can also trigger force unmount in three ways:
+
+1. Click **Force Unmount** in the popup that appears after a failed normal unmount.
+2. Enable **Force auto-unmount** in **Settings > Preferences > Auto-Unmount**.
+3. Use the `/f` (or `/force`) flag together with `/u` (or `/unmount`) from the command line.
+
+### Unmount all
+
+To unmount all currently mounted VeraCrypt volumes at once, click **Dismount All** in the main window.
+
+---
+
+## Favorite volumes
+
+Favorite volumes let you save mount settings for volumes you use regularly, so you do not have to configure them each time.
+
+**Common uses:**
+
+- Always mount a specific volume to the same drive letter.
+- Automatically mount a volume when its host device is connected (for example, a USB drive with a container on it).
+- Automatically mount a volume on Windows logon.
+- Always mount a volume as read-only or removable medium.
+
+### Adding a favorite
+
+<Steps>
+  <Step title="Mount the volume">
+    Mount the volume to the drive letter or mount point you want to use every time.
+  </Step>
+  <Step title="Add to favorites">
+    Right-click the mounted volume in the VeraCrypt drive list and select **Add to Favorites**.
+  </Step>
+  <Step title="Configure options">
+    The Favorite Volumes Organizer window opens. Set any options you want (read-only, removable medium, auto-mount on logon, auto-mount on device connect, label). Click **OK**.
+  </Step>
+</Steps>
+
+### Mounting favorites
+
+- To mount all favorites: select **Favorites > Mount Favorite Volumes** or press your configured hotkey.
+- To mount one favorite: select it from the **Favorites** menu.
+
+VeraCrypt prompts for the password unless it is already cached.
+
+### Auto-mount on logon
+
+In the Favorite Volumes Organizer, enable **Mount selected volume upon logon**. After this, VeraCrypt will prompt for the volume's password when you log in to Windows and mount the volume automatically.
+
+### Auto-mount on device connect
+
+Enable **Mount selected volume when its host device gets connected** in the Favorite Volumes Organizer. VeraCrypt will prompt for the password whenever the device containing that volume is plugged in.
+
+### Removing a favorite
+
+Select **Favorites > Organize Favorite Volumes**, select the volume, click **Remove**, and click **OK**.
+
+<Warning>
+If the drive letter assigned to a favorite volume is already in use when VeraCrypt tries to auto-mount it, the volume is silently skipped with no error message displayed.
+</Warning>

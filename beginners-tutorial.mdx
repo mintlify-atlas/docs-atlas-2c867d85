@@ -1,0 +1,142 @@
+---
+title: "Beginner's tutorial"
+description: "A step-by-step guide to creating, mounting, and using your first VeraCrypt encrypted file container."
+---
+
+This tutorial walks you through creating a VeraCrypt file container (volume), mounting it as a virtual disk, storing files on it, and unmounting it when you are done.
+
+<Warning>
+If you forget your password, your data cannot be recovered. There is no backdoor and no recovery mechanism. Store your password somewhere safe before you begin.
+</Warning>
+
+## Create and use a VeraCrypt container
+
+<Steps>
+  <Step title="Launch VeraCrypt">
+    Download and install VeraCrypt, then launch it by double-clicking `VeraCrypt.exe` or using the VeraCrypt shortcut in your Windows Start menu (on macOS and Linux, launch the application from your Applications folder or terminal).
+
+    The main VeraCrypt window will appear.
+  </Step>
+
+  <Step title="Open the Volume Creation Wizard">
+    In the main VeraCrypt window, click **Create Volume**.
+
+    The VeraCrypt Volume Creation Wizard will open.
+  </Step>
+
+  <Step title="Select volume type: file container">
+    The wizard asks where to create the volume. Select **Create an encrypted file container** (this option is selected by default).
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Select standard volume">
+    Choose **Standard VeraCrypt volume** (selected by default). A hidden volume is an advanced feature covered separately.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Choose a location and filename">
+    Click **Select File**. A file selector will appear.
+
+    Browse to the folder where you want to store your container, type a filename (for example, `MyVolume.hc`), and click **Save**.
+
+    <Note>
+    VeraCrypt will create a new file at the path you choose. If you select an existing file, it will be overwritten and its previous contents will be lost — not encrypted. You can store the container anywhere: a local drive, USB stick, or network share.
+    </Note>
+
+    Click **Next** after the file selector closes.
+  </Step>
+
+  <Step title="Choose encryption settings">
+    Select an encryption algorithm and a hash algorithm.
+
+    **Recommended:** AES for encryption and SHA-512 for the hash (PRF). These are the defaults and are suitable for the vast majority of use cases.
+
+    <Tip>
+    AES is the most widely tested and audited encryption algorithm available, and SHA-512 provides strong key derivation. Unless you have a specific reason to change these, leave them at their defaults.
+    </Tip>
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Set the volume size">
+    Type the size you want the volume to be (for example, `250` MB). The volume size is fixed at creation time — you cannot resize it later without recreating it.
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Set a strong password">
+    Type your password in the first field and re-type it to confirm. The **Next** button remains disabled until both fields match.
+
+    <Tip>
+    Use a long, random passphrase — at least 20 characters. A mix of uppercase, lowercase, numbers, and symbols makes the password harder to brute-force. A password manager can help you generate and store a strong password securely.
+    </Tip>
+
+    <Warning>
+    There is no way to recover a forgotten password. If you lose it, all data inside the volume is permanently inaccessible.
+    </Warning>
+
+    Click **Next**.
+  </Step>
+
+  <Step title="Generate encryption keys">
+    Move your mouse randomly within the Volume Creation Wizard window. The randomness indicator at the bottom of the window will fill up and turn green as you move the mouse.
+
+    Continue moving the mouse until the indicator is green — at least 30 seconds is recommended. This movement seeds the random number generator and significantly strengthens the encryption keys.
+
+    Click **Format** to create the volume. Volume creation may take a moment depending on the size you chose. When it finishes, a dialog will confirm that the volume was created successfully.
+
+    Click **OK**, then click **Exit** in the wizard to return to the main VeraCrypt window.
+  </Step>
+
+  <Step title="Select a drive letter">
+    In the main VeraCrypt window, select an available drive letter from the list (for example, `M:`). This is the letter your encrypted volume will appear as when mounted.
+  </Step>
+
+  <Step title="Select your container file">
+    Click **Select File**. In the file selector, browse to the container file you created (for example, `MyVolume.hc`) and click **Open**.
+
+    The file selector will close and the path will appear in the main window.
+  </Step>
+
+  <Step title="Mount the volume">
+    Click **Mount**. A password prompt will appear.
+
+    Type the password you set during volume creation. In the **PRF** field, select the hash algorithm you chose (SHA-512). If you do not remember which PRF you used, leave it set to **autodetection** — mounting will take slightly longer but will succeed.
+
+    Click **OK**.
+
+    If the password is correct, the volume will appear in the drive list as the letter you selected (for example, `M:`).
+  </Step>
+
+  <Step title="Use the volume">
+    Open the mounted volume by double-clicking its entry in the VeraCrypt list, or by browsing to it in your file manager (for example, opening **This PC** and clicking drive `M:`).
+
+    You can copy, move, and save files to this drive exactly as you would with any other disk. Files written to the volume are encrypted on the fly in RAM before being written to disk. Files read from the volume are decrypted on the fly in RAM as they are loaded.
+
+    <Note>
+    You do not need to enter your password again while the volume is mounted. The password is only required at mount time.
+    </Note>
+  </Step>
+
+  <Step title="Unmount the volume">
+    When you are done, select the mounted volume in the VeraCrypt window and click **Unmount**.
+
+    After unmounting, the drive letter disappears and all files inside the volume are inaccessible until you mount it again. VeraCrypt never leaves decrypted data on disk.
+
+    If you restart your computer or lose power while the volume is mounted, it will be automatically unmounted and its contents will be inaccessible (and still encrypted).
+  </Step>
+</Steps>
+
+## Create an encrypted partition or device
+
+Instead of a file container, you can encrypt an entire partition or storage device. In Step 3 of the wizard, select **Encrypt a non-system partition/drive** instead of the file container option, then follow the wizard instructions.
+
+To mount a device-hosted volume, click **Auto-Mount Devices** in the main VeraCrypt window instead of using **Select File**.
+
+For encrypting the Windows system partition (the drive Windows boots from), see the [system encryption](/system-encryption) guide.
+
+<Note>
+After you copy existing unencrypted files into a VeraCrypt volume, securely erase the originals using a file-shredding tool. Simply deleting files does not remove the data from disk.
+</Note>

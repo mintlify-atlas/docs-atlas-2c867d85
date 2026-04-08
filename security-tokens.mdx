@@ -1,0 +1,149 @@
+---
+title: "Security tokens & smart cards"
+description: "Use PKCS #11 security tokens, smart cards, and EMV bank cards to store keyfiles and add hardware-backed authentication to VeraCrypt volumes."
+---
+
+VeraCrypt supports two categories of hardware authentication devices: PKCS #11 security tokens and EMV smart cards. Both types let you store a keyfile on physical hardware so that the device must be present to mount a volume.
+
+<Note>
+Security tokens and smart cards are not supported for system encryption (pre-boot authentication). They can only be used with file-hosted and partition/device-hosted (non-system) volumes.
+</Note>
+
+---
+
+## PKCS #11 security tokens
+
+VeraCrypt supports any security token or smart card that implements the PKCS #11 standard (version 2.0 or later). This includes a wide range of hardware devices from vendors such as Yubico, SafeNet, Gemalto, Nitrokey, and others.
+
+A PKCS #11 token stores keyfiles in hardware-protected memory. Accessing those keyfiles requires authentication to the token — typically a PIN entered either through the VeraCrypt interface or a hardware PIN pad on the device.
+
+### Prerequisites
+
+Before using a security token with VeraCrypt, you need:
+
+1. The PKCS #11 middleware library for your token (a `.dll` file on Windows, a `.so` file on Linux, or a `.dylib` on macOS). This is provided by the token vendor.
+2. The token connected to the computer.
+
+To tell VeraCrypt which library to use, select **Settings > Security Token Preferences** and enter the path to the PKCS #11 library in the **PKCS #11 library path** field.
+
+---
+
+## Storing keyfiles on a token
+
+To store a keyfile on a security token, you import it through the VeraCrypt keyfile interface.
+
+<Steps>
+  <Step title="Open the keyfile dialog">
+    In the password entry dialog when mounting a volume, check **Use keyfiles** and click **Keyfiles**. Alternatively, select **Tools > Manage Security Token Keyfiles**.
+  </Step>
+  <Step title="Authenticate to the token">
+    Click **Import Keyfile to Token**. VeraCrypt prompts you to enter the token's PIN.
+
+    <Note>
+      Enter your PIN using the VeraCrypt PIN entry dialog. If your token has a hardware PIN pad, consult your token's documentation — some tokens require PIN entry on the device itself.
+    </Note>
+  </Step>
+  <Step title="Select the keyfile to import">
+    Browse to the keyfile you want to store on the token. Click **Open**. VeraCrypt imports the file into the token's storage.
+  </Step>
+</Steps>
+
+### Managing token keyfiles
+
+To view, export, or delete keyfiles stored on a token:
+
+1. Select **Tools > Manage Security Token Keyfiles** (or click **Add Token Files** in the keyfile dialog).
+2. Authenticate to the token with your PIN.
+3. In the Security Token Keyfile Manager:
+   - **Import**: click **Import Keyfile to Token** to add a new keyfile.
+   - **Export**: select a keyfile and click **Export Keyfile from Token** to save a copy to disk.
+   - **Delete**: select a keyfile and click **Delete Keyfile from Token** to remove it permanently.
+
+To close all open token sessions (for example, when you are done and want to require re-authentication), select **Tools > Close All Security Token Sessions**.
+
+---
+
+## Using token keyfiles when mounting
+
+<Steps>
+  <Step title="Open the keyfile dialog">
+    In the password entry dialog, check **Use keyfiles** and click **Keyfiles**.
+  </Step>
+  <Step title="Add the token keyfile">
+    Click **Add Token Files**. VeraCrypt lists the connected tokens and their stored keyfiles. Authenticate if prompted.
+  </Step>
+  <Step title="Select the keyfile">
+    Select the keyfile stored on the token and click **OK**.
+  </Step>
+  <Step title="Mount">
+    Enter your volume password and click **OK** to mount. VeraCrypt reads the keyfile from the token and combines it with your password to derive the volume key.
+  </Step>
+</Steps>
+
+You can also specify a token keyfile from the command line using the `token://` URI syntax:
+
+<Tabs>
+  <Tab title="Linux / macOS">
+    ```bash
+    veracrypt --keyfiles="token://slot/0/file/mykeyfile" \
+              /path/to/volume /mnt/point
+    ```
+  </Tab>
+  <Tab title="Windows">
+    ```shell
+    veracrypt.exe /v myvolume.vc /l x /k token://slot/0/file/mykeyfile
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## EMV smart cards
+
+Windows and Linux versions of VeraCrypt can use EMV-compliant smart cards — standard bank payment cards (Visa, Mastercard, Maestro, and others) — as an additional keyfile source.
+
+### Why EMV cards
+
+PKCS #11 tokens require technical expertise and dedicated hardware that signals security intent. In threat scenarios where you need plausible deniability, carrying a dedicated security token can be suspicious. An EMV payment card is something almost everyone carries, and using it as a keyfile source is not detectable from the card itself.
+
+VeraCrypt reads unique, read-only data from the card — specifically the ICC Public Key Certificate, Issuer Public Key Certificate, and Card Production Life Cycle (CPLC) data. This data is unique to each physical card and is used as keyfile content.
+
+No PIN is required to read this public certificate data from an EMV card.
+
+### Enabling EMV smart card support
+
+Before use, enable the feature in **Settings > Security Token Preferences** and confirm that EMV support is active.
+
+### Using an EMV card as a keyfile
+
+<Steps>
+  <Step title="Insert your EMV card">
+    Insert your bank card into a connected smart card reader.
+  </Step>
+  <Step title="Open the keyfile dialog">
+    In the password entry dialog, check **Use keyfiles** and click **Keyfiles**.
+  </Step>
+  <Step title="Add token files">
+    Click **Add Token Files**. VeraCrypt detects the EMV card and lists the available data objects (ICC Public Key Certificate, etc.).
+  </Step>
+  <Step title="Select keyfile data">
+    Select the data object you want to use as a keyfile and click **OK**.
+  </Step>
+  <Step title="Mount">
+    Enter your password and click **OK** to mount.
+  </Step>
+</Steps>
+
+<Note>
+Because the EMV data is read-only and unique to the physical card, losing or replacing the card makes it impossible to mount volumes that depend on it. Keep a backup of the keyfile data (exported from the card) in a safe location.
+</Note>
+
+---
+
+## Token PIN entry
+
+<Note>
+When VeraCrypt prompts for a PIN in the graphical interface, you can optionally use the **Secure Desktop** feature (**Settings > Security Token Preferences**) to display the PIN dialog on an isolated desktop, protecting against screen-capture malware and keyloggers.
+
+Avoid supplying a PIN via the `/tokenpin` command-line switch where possible. Command-line arguments are visible to other processes via the process list, and may be stored in shell history logs.
+</Note>

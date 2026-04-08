@@ -1,0 +1,105 @@
+---
+title: "Modes of operation"
+description: "How VeraCrypt uses XTS mode to encrypt disk sectors, plus parallelization, hardware acceleration, and pipelining to maximize performance."
+---
+
+VeraCrypt uses a single mode of operation for all encrypted partitions, drives, and virtual volumes: **XTS mode**. Every supported cipher — AES, Serpent, Twofish, Camellia, Kuznyechik, and all cascade combinations — operates in XTS mode.
+
+## XTS mode
+
+<Info>
+XTS mode is standardized as IEEE 1619-2007 and was approved by NIST in 2010 (NIST SP 800-38E) for protecting the confidentiality of data on storage devices.
+</Info>
+
+XTS (XEX-based tweaked codebook mode with ciphertext stealing) is derived from XEX mode, designed by Phillip Rogaway in 2003. The key difference between XEX and XTS is that XEX uses a single key for two purposes, whereas XTS uses **two independent keys**: K1 for data encryption and K2 for generating per-block tweak values.
+
+### Why XTS for disk encryption
+
+Disk encryption has unique requirements that general-purpose cipher modes like CBC or CTR do not meet well:
+
+- **Random access** — you must be able to decrypt any sector independently, without processing all preceding sectors.
+- **No ciphertext expansion** — the encrypted sector must be the same size as the plaintext sector.
+- **Sector-level independence** — modifying one sector must not affect others.
+
+XTS satisfies all three requirements. Each 512-byte data unit (sector) is encrypted independently using a tweak derived from the sector number. Two sectors encrypted with the same key produce different ciphertext even if their plaintext is identical.
+
+### How XTS works
+
+XTS encrypts each 128-bit block within a data unit as follows:
+
+```text
+Cᵢ = E_K1(Pᵢ ⊕ (E_K2(n) ⊗ aⁱ)) ⊕ (E_K2(n) ⊗ aⁱ)
+```
+
+Where:
+
+| Symbol | Meaning |
+|---|---|
+| `K1` | Encryption key (256 bits per cipher) |
+| `K2` | Secondary (tweak) key (256 bits per cipher) |
+| `n` | Data unit index (sector number) |
+| `i` | Block index within the data unit (0 for the first block) |
+| `a` | Primitive element of GF(2¹²⁸), equal to 2 |
+| `⊗` | Multiplication in GF(2¹²⁸) modulo x¹²⁸ + x⁷ + x² + x + 1 |
+| `⊕` | XOR |
+
+The data unit size in VeraCrypt is always 512 bytes, regardless of the physical sector size of the underlying storage device.
+
+For cascades, each cipher in the cascade applies XTS independently with its own K1 and K2 pair, so a three-cipher cascade uses six 256-bit keys in total.
+
+## Parallelization
+
+VeraCrypt takes advantage of all available CPU cores during encryption and decryption.
+
+When decrypting a chunk of data, VeraCrypt splits it into pieces — one per logical CPU core or thread — and decrypts all pieces simultaneously. The same split applies to encryption. The throughput gain scales linearly with the number of cores:
+
+- **Dual-core processor** → approximately 2× faster than single-core
+- **Quad-core processor** → approximately 4× faster
+- **6-core processor with Hyper-Threading** → VeraCrypt uses 12 threads (one per logical core)
+
+On processors with Intel Hyper-Threading (or equivalent SMT technologies), VeraCrypt creates one thread per logical core, not per physical core.
+
+Header key derivation is also parallelized on multi-core systems, which reduces the time it takes to mount a volume.
+
+## Hardware acceleration
+
+Some processors implement the Intel AES-NI instruction set, which offloads AES rounds to dedicated hardware circuits. VeraCrypt uses AES-NI automatically when it is available, making AES 4–8× faster than a pure software implementation on the same processor.
+
+The AES-NI instructions that VeraCrypt uses are:
+
+| Instruction | Purpose |
+|---|---|
+| `AESENC` | Perform one AES encryption round |
+| `AESENCLAST` | Perform the final AES encryption round |
+| `AESDEC` | Perform one AES decryption round |
+| `AESDECLAST` | Perform the final AES decryption round |
+
+These instructions execute the AES transformations `ShiftRows`, `SubBytes`, `MixColumns`, `InvShiftRows`, `InvSubBytes`, `InvMixColumns`, and `AddRoundKey` in hardware. VeraCrypt does not use the AES-NI key generation instructions.
+
+Hardware acceleration also applies during system encryption: if AES-NI is available, VeraCrypt uses it during pre-boot and when resuming from hibernation.
+
+### Checking for AES-NI support
+
+To check whether your system supports hardware-accelerated AES in VeraCrypt, open **Settings → Performance/Driver Configuration** and look for the field labeled **Processor (CPU) in this computer supports hardware acceleration for AES**.
+
+### Disabling hardware acceleration
+
+You can disable AES-NI acceleration by unchecking **Accelerate AES encryption/decryption by using the AES instructions of the processor** in **Settings → Performance and Driver Options**. A system restart is required for the change to take effect across all VeraCrypt components.
+
+<Note>
+Only AES benefits from hardware acceleration via AES-NI. Serpent, Twofish, Camellia, and Kuznyechik are always implemented in software. If you need the highest possible throughput on hardware that supports AES-NI, choose AES or a cascade that includes AES as the outermost cipher.
+</Note>
+
+## Pipelining
+
+Pipelining (asynchronous processing) allows VeraCrypt to decrypt data in the background while an application is simultaneously reading that data from an encrypted volume.
+
+When an application reads a file from a VeraCrypt volume, VeraCrypt decrypts the data in RAM at the same time — the application does not have to wait for decryption to finish before it can start using the data. Writing works the same way: VeraCrypt encrypts data asynchronously as the application writes it.
+
+The practical effect is that reading and writing data on a VeraCrypt-encrypted volume can be as fast as reading and writing the same volume unencrypted.
+
+<Note>
+Pipelining is implemented only in the **Windows** versions of VeraCrypt.
+
+Encrypted data cannot be compressed by solid-state drives that apply internal compression, because encrypted data contains no compressible patterns. Benchmarks that use compressible test data may show lower speeds on encrypted volumes — use benchmarks with random or incompressible data for accurate measurements.
+</Note>

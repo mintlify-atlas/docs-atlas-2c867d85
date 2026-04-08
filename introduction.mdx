@@ -1,0 +1,71 @@
+---
+title: "Introduction"
+description: "VeraCrypt is free, open-source software for on-the-fly disk encryption — data is encrypted before it is written and decrypted after it is read, transparently in RAM."
+---
+
+## What is VeraCrypt?
+
+VeraCrypt is software for establishing and maintaining an on-the-fly-encrypted volume (data storage device). It is free, open-source, and available on Windows, macOS, Linux, and FreeBSD.
+
+## On-the-fly encryption
+
+On-the-fly encryption means that data is automatically encrypted right before it is saved and decrypted right after it is loaded, without any user intervention. The entire file system inside a volume is encrypted — file names, folder names, file contents, free space, and metadata.
+
+Files can be copied to and from a mounted VeraCrypt volume just like any normal disk, using drag-and-drop or any other method. VeraCrypt decrypts data in RAM as it is read and encrypts data in RAM right before it is written to disk.
+
+<Note>
+VeraCrypt never saves decrypted data to disk. Decrypted content exists only temporarily in RAM. When your computer restarts or loses power, the volume is unmounted and its contents become inaccessible until you mount it again with the correct password.
+</Note>
+
+### Example: playing a video file
+
+To illustrate how on-the-fly encryption works in practice:
+
+1. You mount a VeraCrypt volume and double-click a video file stored inside it.
+2. Your media player loads a small initial portion of the file into RAM.
+3. VeraCrypt automatically decrypts that portion in RAM as it is loaded.
+4. The media player plays the decrypted portion while the next portion is loaded and decrypted.
+5. This continues until playback ends — at no point is the decrypted video written to disk.
+
+This process works identically for all file types, not just video.
+
+## VeraCrypt volumes
+
+A VeraCrypt volume is an encrypted container that holds your data. There are two types:
+
+**File-based container** — A single file on your filesystem that acts as an encrypted virtual disk. You can move, rename, or delete it like any other file. This is the easiest type to create and is recommended for beginners.
+
+**Partition or device-based volume** — An entire partition or storage device (USB drive, hard disk, etc.) encrypted by VeraCrypt. This includes support for encrypting the system partition that Windows boots from.
+
+<Note>
+No extra RAM is required to use VeraCrypt. Encryption and decryption happen in small chunks as data is read or written — the entire file does not need to be loaded into memory at once.
+</Note>
+
+## Key properties
+
+- **All file types supported.** Any file can be stored inside a VeraCrypt volume — documents, archives, databases, media files, and more.
+- **Transparent to applications.** Programs read and write files normally. They are unaware that encryption is taking place.
+- **Data is never stored decrypted on disk.** The only copy of decrypted data at any time is in RAM, and only while the volume is mounted.
+- **Password and keyfile protection.** No data can be read without the correct password, keyfile(s), or encryption keys.
+- **Plausible deniability.** VeraCrypt supports hidden volumes, making it impossible to prove that a hidden volume exists.
+
+<Note>
+If you lose your password, your data cannot be recovered. There is no backdoor or recovery mechanism. Store your password securely.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Beginner's tutorial" icon="graduation-cap" href="/beginners-tutorial">
+    Create and use your first encrypted volume with a step-by-step walkthrough.
+  </Card>
+  <Card title="Volumes" icon="hard-drive" href="/volumes">
+    Learn about file containers, device-based volumes, and how VeraCrypt volumes work.
+  </Card>
+  <Card title="System encryption" icon="shield" href="/system-encryption">
+    Encrypt your Windows system partition so your entire OS is protected at boot.
+  </Card>
+  <Card title="Plausible deniability" icon="eye-off" href="/plausible-deniability">
+    Understand hidden volumes and how VeraCrypt provides plausible deniability.
+  </Card>
+</CardGroup>

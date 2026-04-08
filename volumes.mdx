@@ -1,0 +1,82 @@
+---
+title: "VeraCrypt volumes"
+description: "Learn about the two types of VeraCrypt volumes, the difference between standard and hidden volumes, and what gets encrypted inside them."
+---
+
+A VeraCrypt volume is an encrypted container that behaves like a standard disk drive once mounted. You read and write files to it normally, and VeraCrypt handles encryption and decryption transparently in RAM — nothing unencrypted ever touches your storage device.
+
+## Volume types
+
+VeraCrypt supports two types of volumes.
+
+### File-hosted volumes (containers)
+
+A file-hosted volume is a single file stored on any type of storage device — a local drive, USB stick, network share, or cloud storage. The file contains a fully independent encrypted virtual disk.
+
+You can copy, move, rename, or delete the container file like any other file. Nothing about the file reveals that it is a VeraCrypt volume: until decrypted, its contents appear to be random data with no recognizable signature or structure.
+
+### Partition/device-hosted volumes
+
+A partition/device-hosted volume encrypts an entire disk partition or storage device: a hard drive partition, an external USB hard disk, a USB memory stick, or any other block device.
+
+<Note>
+To encrypt the partition where Windows is installed (the system drive), use system encryption rather than a standard partition volume. See [System encryption](/system-encryption) for details.
+</Note>
+
+## Standard vs. hidden volumes
+
+Every VeraCrypt volume is either a **standard volume** or a **hidden volume**.
+
+### Standard volumes
+
+A standard volume is the common case. It has one password and one set of contents. When you create a volume, mount it with the correct password, and store files on it, you are using a standard volume.
+
+### Hidden volumes
+
+A hidden volume is a second, independent encrypted volume created inside the free space of an outer (standard) volume. The outer volume and the hidden volume each have their own password.
+
+When you enter the outer password, the outer volume mounts. When you enter the hidden volume password, the hidden volume mounts instead. From the outside, neither volume can be distinguished from the other, and there is no way to prove a hidden volume exists.
+
+Hidden volumes are the foundation of VeraCrypt's [plausible deniability](/plausible-deniability) feature.
+
+<Note>
+Free space on any VeraCrypt volume is filled with random data at creation time. This is what makes it impossible to distinguish the hidden volume's data from the outer volume's unused space.
+</Note>
+
+## What VeraCrypt encrypts
+
+When a volume is unmounted, everything inside it is encrypted — including:
+
+- **File contents** — all data stored in every file
+- **File names and folder names** — directory structure is fully encrypted
+- **File metadata** — modification dates, sizes, and attributes
+- **Free space** — unallocated space is filled with random data at creation time, and remains indistinguishable from encrypted content
+- **File system structures** — the filesystem type, cluster size, and other format metadata
+
+Nothing inside a volume leaks information about its contents or structure until you mount it with the correct password.
+
+## Volume properties
+
+When you create a volume, you configure several properties that are fixed at creation time.
+
+| Property | Description |
+|---|---|
+| **Size** | The total capacity of the volume. Cannot be changed after creation without recreating the volume. |
+| **Filesystem** | The filesystem formatted inside the volume (FAT, exFAT, NTFS, ext4, etc.). |
+| **Encryption algorithm** | The cipher used to encrypt all data (AES, Serpent, Twofish, or cascades). |
+| **Hash algorithm (PRF)** | Used during key derivation (SHA-512, SHA-256, Whirlpool, etc.). |
+
+<Note>
+The encryption algorithm cannot be changed after a volume is created. Choose it carefully. The hash algorithm (PRF) can be changed later via the password change dialog. AES with SHA-512 is recommended for most users.
+</Note>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Creating volumes" icon="plus" href="/creating-volumes">
+    Step-by-step instructions for creating a new file container or encrypting a partition.
+  </Card>
+  <Card title="Mounting volumes" icon="hard-drive" href="/mounting-volumes">
+    How to mount and unmount a VeraCrypt volume on Windows, macOS, and Linux.
+  </Card>
+</CardGroup>

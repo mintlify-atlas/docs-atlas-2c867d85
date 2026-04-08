@@ -1,0 +1,142 @@
+---
+title: "Physical security"
+description: "Understand the physical security risks that VeraCrypt cannot protect against, including cold boot attacks, hardware tampering, and the evil maid attack."
+---
+
+VeraCrypt protects data at rest on encrypted volumes, but it cannot protect data on a computer that an attacker has physically accessed and tampered with. This page explains the physical security risks you need to manage separately.
+
+<Warning>
+If an attacker gains physical access to your computer hardware and you continue to use that computer afterward, VeraCrypt may be unable to secure your data. The attacker may have modified hardware, installed logging devices, or altered software to capture your password or encryption key.
+</Warning>
+
+## Hardware tampering and keystroke loggers
+
+An attacker with physical access to your computer can attach or install a hardware keystroke logger — a device or firmware modification that records every key you press, including your VeraCrypt password. These devices are small, often invisible without disassembly, and can transmit captured data wirelessly or store it for later retrieval.
+
+You must not use VeraCrypt on a computer that an attacker has physically accessed. You must also ensure that VeraCrypt and its device driver are not running at the time of any physical access.
+
+## Attack scenarios
+
+<AccordionGroup>
+  <Accordion title="Cold boot attack">
+    When a computer loses power — whether it is shut down, the power is cut, or the battery is removed — the data in RAM does not immediately disappear. RAM retains its contents for a period after power loss: typically 1.5 to 35 seconds at normal operating temperatures, and potentially much longer (hours) if the memory modules are cooled to very low temperatures.
+
+    An attacker who can physically access your computer shortly after it is powered off may be able to read the contents of RAM using specialized equipment. If VeraCrypt volumes were mounted at the time of shutdown, the RAM may contain:
+
+    - Decrypted file contents that were loaded by applications
+    - Master encryption keys for mounted volumes
+    - Your cached passwords
+
+    VeraCrypt cannot erase these values from RAM during an abrupt power loss or system crash, because VeraCrypt itself stops running when power is cut.
+
+    <Warning>
+    After each session in which you work with a VeraCrypt volume, shut down the computer completely and leave it powered off for at least several minutes before an untrusted party could access it. The longer it remains off, the more RAM contents decay.
+    </Warning>
+
+    <Tip>
+    Enable RAM encryption in VeraCrypt (**Settings > Performance/Driver Configuration > Encrypt master keys and cached passwords stored in RAM**). This adds a layer of protection for master keys in RAM, at a performance cost of approximately 5–15%. Note that enabling RAM encryption disables Windows hibernation.
+    </Tip>
+
+    Starting with VeraCrypt 1.24, you can also configure VeraCrypt to erase master keys from RAM automatically when a new device is connected to the PC (**System > System Settings**). This helps defend against cold boot attacks that require attaching external equipment.
+  </Accordion>
+
+  <Accordion title="Evil maid attack">
+    The "evil maid" attack describes a scenario where an attacker temporarily accesses your powered-off computer (for example, while you are away from a hotel room) and modifies the boot loader or system software to capture your pre-boot authentication password the next time you type it.
+
+    The name comes from the idea that hotel cleaning staff, or anyone with brief unsupervised access, could perform this attack without leaving obvious traces.
+
+    For system-encrypted drives, the attacker may replace or modify the VeraCrypt boot loader with a malicious version that logs your pre-boot password and stores it or transmits it. When you boot the computer and enter your password, you unknowingly hand it to the attacker.
+
+    <Warning>
+    If you use system encryption and suspect someone has had unsupervised access to your powered-off computer, do not enter your pre-boot authentication password. Assume the boot loader may be compromised.
+    </Warning>
+
+    Defenses against this attack include using a VeraCrypt Rescue Disk to verify the integrity of the boot loader, and for high-security environments, using a hidden operating system that provides plausible deniability even under coercion.
+  </Accordion>
+
+  <Accordion title="Unencrypted data in RAM">
+    VeraCrypt is disk encryption software — it encrypts data on storage devices, not in RAM. When you open a file from a VeraCrypt volume in any application (a text editor, image viewer, spreadsheet), the application loads the file's contents into RAM in decrypted form. Most applications do not securely clear those memory regions when you close the file or exit the application.
+
+    This means decrypted data can remain in RAM until the computer is powered off — and potentially for some time after, due to the memory decay properties described in the cold boot attack section above.
+
+    Additionally, VeraCrypt must store master keys in RAM while volumes are mounted. When you unmount a non-system VeraCrypt volume, VeraCrypt erases the master key from RAM. However, for system-encrypted partitions, VeraCrypt cannot erase master keys during shutdown or restart because doing so would cause Windows blue screen errors (the system volume cannot be unmounted while the OS is running).
+
+    <Tip>
+    Unmount all non-system VeraCrypt volumes before leaving your computer unattended. For system encryption, shut down completely rather than sleeping or hibernating (unless the hibernation file is encrypted — see the hibernation file section below).
+    </Tip>
+  </Accordion>
+
+  <Accordion title="Hibernation file">
+    When a computer hibernates, the entire contents of RAM are written to a hibernation file on the hard drive. If a VeraCrypt volume is mounted at the time of hibernation, the hibernation file may contain:
+
+    - Master encryption keys for all mounted volumes
+    - Decrypted file contents that applications had loaded into RAM
+    - Your cached passwords
+
+    If the hibernation file is unencrypted (which is the case unless you are using system encryption), an attacker who can access the drive can read these secrets directly from the hibernation file — without needing your VeraCrypt password.
+
+    <Warning>
+    Do not hibernate a computer that has VeraCrypt volumes mounted unless the system partition is encrypted and the hibernation file is stored on that encrypted system partition. An unencrypted hibernation file can expose master keys and decrypted data.
+    </Warning>
+
+    **Mitigation:** Encrypt the system partition using VeraCrypt system encryption. When system encryption is active and the hibernation file is on the encrypted system partition (the default), data is encrypted before being written to the hibernation file.
+
+    Alternatively, configure VeraCrypt to automatically unmount all volumes when the computer enters power-saving mode (**Settings > Preferences > Auto-Dismount > When entering power saving mode**). This ensures master keys are erased from RAM before hibernation, though decrypted file contents in application memory may still be written to the hibernation file.
+
+    If you cannot use system encryption, disable hibernation entirely on your computer during any session in which you work with sensitive data.
+  </Accordion>
+
+  <Accordion title="Paging file (swap file)">
+    Windows uses a paging file (also called a swap file) to extend virtual memory by storing parts of programs and data that do not fit in RAM on the hard drive. This means sensitive data that you believe exists only in RAM — including decrypted file contents from an open VeraCrypt volume — may be written unencrypted to the paging file without your knowledge.
+
+    VeraCrypt cannot prevent the contents of sensitive files opened in RAM from being saved unencrypted to the paging file.
+
+    <Warning>
+    If the paging file is on an unencrypted partition, an attacker who obtains that drive can read sensitive data that was written there by Windows during normal operation — even if the original VeraCrypt volume is locked.
+    </Warning>
+
+    **Mitigation:** Encrypt the system partition and ensure all paging files are located on a partition within the key scope of system encryption (for example, the system partition where Windows is installed). To configure paging file locations on Windows Vista and later:
+
+    1. Right-click **Computer** (or **This PC**) and select **Properties**.
+    2. Go to **Advanced System Settings > Advanced tab > Performance > Settings > Advanced tab > Virtual memory > Change**.
+    3. Disable **Automatically manage paging file size for all drives**.
+    4. Remove paging files from any partition not covered by system encryption.
+    5. Restart the computer.
+  </Accordion>
+
+  <Accordion title="Memory dump files">
+    When Windows crashes (blue screen), it can write a memory dump file to the hard drive. This dump captures the contents of RAM at the time of the crash, which may include:
+
+    - Master encryption keys for any mounted VeraCrypt volumes
+    - Cached passwords
+    - Decrypted file contents from applications that had data loaded in RAM
+
+    VeraCrypt cannot prevent this data from being saved to memory dump files.
+
+    <Warning>
+    If memory dump files are written to an unencrypted partition, they expose sensitive RAM contents to anyone who can access the drive — including encryption keys.
+    </Warning>
+
+    **Mitigation:** Encrypt the system partition using VeraCrypt system encryption and configure Windows to write memory dump files to the system drive (the default). When system encryption is active, memory dump files written to the system drive are encrypted.
+
+    If you cannot use system encryption, disable memory dump file generation during sessions in which you work with sensitive data:
+
+    1. Right-click **Computer** (or **This PC**) and select **Properties**.
+    2. Go to **Advanced System Settings > Advanced tab > Startup and Recovery > Settings**.
+    3. Under **Write debugging information**, select **(none)**.
+    4. Click **OK**.
+  </Accordion>
+
+  <Accordion title="TEMPEST attacks (electromagnetic emanations)">
+    Even without direct physical access to your computer hardware, an attacker may be able to breach physical security by intercepting and analyzing electromagnetic emanations from your computer. For example, emanations from the cable connecting a keyboard to the computer can reveal the keystrokes you type, including your VeraCrypt password.
+
+    These attacks — sometimes called TEMPEST attacks — can be performed at a distance without physical contact with the computer.
+
+    It is beyond the scope of this document to cover all known TEMPEST attack methods or countermeasures (such as shielding or radio jamming). Preventing these attacks is your responsibility. If you do not take appropriate countermeasures, VeraCrypt may be unable to protect your data against this type of attack.
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+- [Data leaks](/data-leaks) — OS-level leaks from thumbnails, temp files, Windows event logs, and more
+- [Security requirements](/security-requirements) — the full set of requirements for secure VeraCrypt use

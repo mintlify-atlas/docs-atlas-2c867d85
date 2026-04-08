@@ -1,0 +1,180 @@
+---
+title: "Creating volumes"
+description: "Create a new VeraCrypt file container or encrypt an entire partition or device using the Volume Creation Wizard."
+---
+
+VeraCrypt provides a step-by-step Volume Creation Wizard to guide you through creating any type of volume. Click **Create Volume** in the main window to start it.
+
+The wizard begins collecting entropy immediately on launch. It combines your mouse movements, keystrokes, and system values to generate the master key, secondary key (XTS mode), and salt for the new volume.
+
+## Volume types
+
+You can create two kinds of VeraCrypt volumes:
+
+- **File container** — A single file that acts as an encrypted virtual disk. You can store it on any file system or storage device and move it like a regular file.
+- **Partition/device-hosted volume** — Encrypts an entire disk partition, USB drive, or other block device in place.
+
+<Note>
+To encrypt the partition where Windows is installed, use system encryption instead. The Volume Creation Wizard handles system encryption as a separate workflow.
+</Note>
+
+---
+
+## Creating a file container
+
+<Steps>
+  <Step title="Launch the wizard">
+    In the VeraCrypt main window, click **Create Volume**. Select **Create an encrypted file container** and click **Next**.
+  </Step>
+
+  <Step title="Choose standard or hidden">
+    Select **Standard VeraCrypt volume** for a regular encrypted container. Select **Hidden VeraCrypt volume** if you need plausible deniability. Click **Next**.
+  </Step>
+
+  <Step title="Choose a location">
+    Click **Select File** and choose a location and filename for the container (for example, `D:\MyVolume.vc`). Click **Next**.
+
+    The file will be created at the path you specify. If a file already exists at that path, VeraCrypt will ask before overwriting it.
+  </Step>
+
+  <Step title="Select encryption and hash algorithms">
+    Choose an **Encryption Algorithm** and a **Hash Algorithm** from the drop-down menus. Click **Next**.
+
+    - AES is recommended for most users. Cascades such as AES-Twofish or AES-Twofish-Serpent provide additional security layers at the cost of performance.
+    - The hash algorithm is used for key derivation and is not used to encrypt your data directly. SHA-512 is a solid default. See [encryption algorithms](/encryption-algorithms) and [hash algorithms](/hash-algorithms) for details.
+
+    The encryption algorithm cannot be changed after the volume is created.
+  </Step>
+
+  <Step title="Set the volume size">
+    Enter the desired size for the container. You can use bytes, KB, MB, GB, or TB. Click **Next**.
+
+    The container size is fixed at creation time. If you need more space later, you must create a new volume and migrate your data.
+  </Step>
+
+  <Step title="Set a password">
+    Enter and confirm your password. Click **Next**.
+
+    You can optionally enable **Use keyfiles** to require one or more keyfiles in addition to the password. See [keyfiles](/keyfiles) for details.
+  </Step>
+
+  <Step title="Choose a filesystem">
+    Select the filesystem to format inside the container. Click **Next** when ready.
+
+    | Filesystem | When to use |
+    |---|---|
+    | FAT | Maximum compatibility across Windows, macOS, and Linux. 4 GB file size limit. |
+    | exFAT | Cross-platform with no 4 GB file size limit. Requires Windows Vista SP1 or later. |
+    | NTFS | Windows-native. Supports large files, permissions, and compression. Requires admin privileges to format. |
+    | ext2/ext3/ext4 | Linux-native. Best choice for Linux-only volumes. |
+    | Btrfs | Linux-native with snapshots and checksums. |
+    | None | Leave the volume unformatted if you intend to format it yourself after mounting. |
+  </Step>
+
+  <Step title="Collect entropy">
+    Move your mouse randomly within the wizard window. The indicator at the bottom shows randomness accumulation. The longer you move the mouse, the stronger the generated keys.
+
+    When you are satisfied, click **Format**.
+  </Step>
+
+  <Step title="Done">
+    VeraCrypt creates and formats the container. Click **OK** and then **Exit** to close the wizard. Your container file is ready to mount.
+  </Step>
+</Steps>
+
+---
+
+## Creating a partition or device-hosted volume
+
+<Warning>
+Encrypting a partition or device destroys all data currently on it. Back up any data you want to keep before proceeding.
+</Warning>
+
+<Steps>
+  <Step title="Launch the wizard">
+    In the VeraCrypt main window, click **Create Volume**. Select **Encrypt a non-system partition/drive** and click **Next**.
+  </Step>
+
+  <Step title="Choose standard or hidden">
+    Select **Standard VeraCrypt volume** for a regular encrypted partition. Click **Next**.
+  </Step>
+
+  <Step title="Select the device">
+    Click **Select Device** and choose the partition or device you want to encrypt. Click **Next**.
+
+    To find the path to a partition on Windows, use the **Select Device** dialog inside VeraCrypt. On Linux, device paths follow the form `/dev/sdX` or `/dev/nvme0nXpY`.
+  </Step>
+
+  <Step title="Select encryption and hash algorithms">
+    Choose an **Encryption Algorithm** and a **Hash Algorithm**. Click **Next**. The same guidance applies as for file containers.
+  </Step>
+
+  <Step title="Set a password">
+    Enter and confirm your password. Optionally add keyfiles. Click **Next**.
+  </Step>
+
+  <Step title="Choose a filesystem">
+    Select the filesystem to format onto the encrypted partition. Click **Next**.
+  </Step>
+
+  <Step title="Choose format mode">
+    Decide between **Quick Format** and full format. See the warning below. Click **Next**.
+  </Step>
+
+  <Step title="Collect entropy">
+    Move your mouse randomly in the window to accumulate randomness. Click **Format** when ready.
+  </Step>
+
+  <Step title="Done">
+    VeraCrypt encrypts and formats the partition. Click **Exit** to close the wizard.
+  </Step>
+</Steps>
+
+---
+
+## Encryption and hash selection
+
+Both algorithms are fixed at creation time and cannot be changed afterward.
+
+### Encryption algorithms
+
+VeraCrypt supports AES, Serpent, Twofish, Camellia, Kuznyechik, and several cascaded combinations (for example, AES-Twofish or AES-Twofish-Serpent). All algorithms use 256-bit keys in XTS mode.
+
+AES is recommended for most users: it is the fastest option on hardware with AES-NI support and is well-studied. Cascades add defense-in-depth at a significant performance cost. See [encryption algorithms](/encryption-algorithms) for benchmarks and technical details.
+
+### Hash algorithms
+
+The hash algorithm is used by the PBKDF2 key derivation function to generate the volume header key from your password. Available options: SHA-512, SHA-256, Whirlpool, Blake2s.
+
+SHA-512 is a reasonable default. See [hash algorithms](/hash-algorithms) for comparisons.
+
+---
+
+## Quick format vs. full format
+
+<Warning>
+**Quick format is less secure.** When you use quick format on a partition or device, VeraCrypt does not fill the volume with random data before formatting. Until you fill the volume with files, it may be possible for an attacker to estimate how much data the volume contains by observing which sectors were written. Use full format unless disk space and time constraints make it impractical.
+
+When you plan to create a hidden volume inside the outer volume, **never** use quick format on the outer volume. The hidden volume depends on the outer volume's free space being filled with random data.
+</Warning>
+
+Full format writes random data to the entire volume before placing the filesystem. This makes all sectors indistinguishable from each other, regardless of whether they contain files.
+
+---
+
+## Dynamic containers
+
+On Windows, you can create a **dynamic** container — an NTFS sparse file that grows on disk as you add files, up to the maximum size you specify. This saves disk space when the container is partially filled.
+
+Dynamic containers have two significant drawbacks:
+
+- **Performance** is substantially worse than regular containers.
+- **Security** is reduced: it is possible to observe which sectors have been written, revealing approximately how much data the container holds. Additionally, if the host file system runs out of space while data is being written, the encrypted file system inside may become corrupted.
+
+Dynamic containers are only supported on NTFS host file systems.
+
+---
+
+## Cluster size
+
+The cluster size is the minimum allocation unit for the filesystem inside the volume. Larger clusters reduce fragmentation and improve performance but waste more space for small files. The default cluster size is appropriate for most volumes.

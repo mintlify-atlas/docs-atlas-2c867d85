@@ -1,0 +1,119 @@
+---
+title: "Encryption scheme"
+description: "How VeraCrypt derives header keys from your password, stores master keys in the encrypted header, and uses XTS mode with sector-number tweak values to encrypt volume data."
+---
+
+VeraCrypt uses a two-level key hierarchy to separate the secret that protects your data from the credential you provide at mount time. Your password (and optional keyfiles and PIM) never directly encrypt your data. Instead, it encrypts a header that holds the randomly generated master keys used for the actual data encryption.
+
+This design means that changing your password is fast — only the header is re-encrypted, not the gigabytes of data on the volume.
+
+## Two-level key hierarchy
+
+```
+Password + Keyfiles + PIM + Salt
+         │
+         ▼
+  Key Derivation Function
+  (PBKDF2-HMAC or Argon2id)
+         │
+         ▼
+  Header Key (primary + secondary for XTS)
+         │
+         ▼ decrypt header
+  Master Keys (primary + secondary for XTS)
+         │
+         ▼
+  Encrypted data area
+```
+
+### Header key
+
+The header key is derived from your password using a key derivation function (KDF). The KDF is one of:
+
+- **PBKDF2-HMAC** with HMAC-SHA-512, HMAC-SHA-256, HMAC-BLAKE2s-256, HMAC-Whirlpool, or HMAC-Streebog
+- **Argon2id** (memory-hard, with BLAKE2b internally)
+
+The 64-byte salt stored at the start of the volume header is passed to the KDF along with your password. The KDF outputs enough key material to form both a primary header key and a secondary header key (the secondary key is required by XTS mode). See [Key derivation](/key-derivation) for iteration counts and how PIM affects them.
+
+<Info>
+The header key and the master key are completely independent. Knowing one does not reveal the other. The header key is ephemeral — it exists only in RAM during the mount operation and is never stored on disk.
+</Info>
+
+### Master keys
+
+The master keys are generated randomly by the [random number generator](/technical/random-number-generator) when you create the volume. They are stored encrypted inside the volume header and are never changed — even when you change your password, add keyfiles, or modify the PIM. The master keys themselves remain the same; only the header encryption changes.
+
+When you use a cascade of ciphers (e.g., AES-Twofish-Serpent), each cipher in the cascade has its own primary and secondary master key pair. All key pairs are concatenated and stored together in the header at offset 256.
+
+## Mount and decryption flow
+
+<Steps>
+  <Step title="Read candidate headers">
+    VeraCrypt reads the first 512 bytes of the volume (the standard header) and bytes 65,536–66,047 (the hidden volume header area) into RAM. For system encryption, it reads the last 512 bytes of the first logical drive track instead.
+  </Step>
+
+  <Step title="Try all KDF and algorithm combinations">
+    VeraCrypt does not store the KDF or cipher choice in plaintext. It must trial all supported combinations of:
+
+    - Key derivation function (PBKDF2-HMAC variants or Argon2id)
+    - Encryption algorithm (AES, Serpent, Twofish, and cascades)
+    - Key size
+
+    If you explicitly specify a KDF when mounting, VeraCrypt skips the others and tries only that KDF.
+  </Step>
+
+  <Step title="Derive the header key">
+    For each combination, VeraCrypt passes your password, the PIM value (if specified), and the 64-byte salt to the KDF. The KDF outputs the primary and secondary header keys.
+  </Step>
+
+  <Step title="Attempt header decryption">
+    VeraCrypt uses the derived header keys to decrypt the candidate header in XTS mode. Decryption is considered successful when:
+
+    1. The first 4 decrypted bytes are the ASCII string `VERA`.
+    2. The CRC-32 checksum at offset 252 matches the checksum of the decrypted header fields (bytes 64–251).
+
+    If neither condition is met, the same process is repeated using the hidden volume header area read in step 1.
+  </Step>
+
+  <Step title="Identify the volume type">
+    If the standard header decrypted successfully, a standard volume is being mounted. If only the hidden header decrypted successfully, a hidden volume is being mounted and its size is read from the decrypted header field at offset 92.
+  </Step>
+
+  <Step title="Reinitialize with master keys">
+    The master keys are extracted from the decrypted header (offset 256 onward). The encryption algorithm is reinitialized with the primary and secondary master keys. These keys can decrypt any sector in the data area.
+  </Step>
+
+  <Step title="Mount the volume">
+    The volume is mounted. All subsequent read and write operations pass through the encryption layer transparently using the master keys.
+  </Step>
+</Steps>
+
+## XTS mode and sector tweak values
+
+All data encryption in VeraCrypt uses **XTS mode** (XEX-based Tweaked-CodeBook mode with ciphertext Stealing). In XTS mode, each 128-bit block within a sector is encrypted using a tweak value derived from the sector number. This means:
+
+- Two identical plaintext sectors at different positions produce different ciphertext.
+- An attacker who can observe ciphertext changes cannot determine whether a specific sector's plaintext changed, only that a sector at a given position changed.
+- Sector-level random access is efficient — any sector can be decrypted independently.
+
+The tweak is computed from the **logical sector number** relative to the start of the master key scope. For standard volumes, sector 0 corresponds to byte offset 131,072 (the start of the data area).
+
+<Info>
+XTS mode requires two independent keys per cipher — a primary key for block encryption and a secondary key for tweak computation. VeraCrypt generates both as part of the master key material stored in the header. Neither key is derived from the other.
+</Info>
+
+## Key change (password change)
+
+When you change the password, PIM, or keyfiles on an existing volume:
+
+1. VeraCrypt decrypts the header to recover the current master keys.
+2. It generates new random salts.
+3. It derives new header keys from the new password, new PIM, and new salts.
+4. It re-encrypts the master keys using the new header keys.
+5. It writes the new encrypted header (and backup header) to disk.
+
+The data area is never touched. This makes password changes fast and ensures that the master keys — and therefore the security of the encrypted data — are not affected by the password change operation.
+
+## Header independence from data
+
+Because the header key and master key are independent, an attacker who compromises the header key (e.g., by observing the PBKDF2 computation) does not automatically gain the master key if the header has since been re-encrypted with a new password. Conversely, if an attacker were somehow able to obtain the master keys directly, they would not learn anything about your password.

@@ -1,0 +1,100 @@
+---
+title: "Hash algorithms"
+description: "How hash algorithms are used in VeraCrypt's key derivation process, and a reference for each supported hash: SHA-512, SHA-256, Whirlpool, BLAKE2s-256, and Streebog."
+---
+
+Hash algorithms in VeraCrypt are not used to encrypt your data directly. Instead, they serve as the pseudorandom function inside the key derivation process: they transform your password (and salt) into the cryptographic keys that actually decrypt the volume header.
+
+When you select PBKDF2-HMAC as your key derivation function, you also choose which hash algorithm powers the HMAC (Hash-based Message Authentication Code). The hash algorithm feeds into:
+
+- The **PBKDF2-HMAC** function that derives header keys from your password
+- The **VeraCrypt random number generator**, which uses the selected hash as a mixing function when generating master keys, secondary keys, and salt
+
+<Note>
+When you use **Argon2id** as the key derivation function, no hash algorithm selection appears. Argon2id uses BLAKE2b internally and does not expose a hash choice to the user.
+</Note>
+
+## Supported hash algorithms
+
+<AccordionGroup>
+  <Accordion title="SHA-512">
+    **Designer:** NSA (National Security Agency)
+    **Standard:** NIST FIPS PUB 180-2 (published 2002)
+
+    | Property | Value |
+    |---|---|
+    | Output size | 512 bits |
+    | Block size | 1024 bits |
+
+    SHA-512 is part of the SHA-2 family of hash algorithms published by NIST. It produces a 512-bit digest and is designed for 64-bit platforms, where it typically outperforms SHA-256. SHA-512 is VeraCrypt's default hash algorithm for non-system volumes and is widely considered a conservative, well-analyzed choice.
+  </Accordion>
+
+  <Accordion title="SHA-256">
+    **Designer:** NSA (National Security Agency)
+    **Standard:** NIST FIPS PUB 180-2 (published 2002)
+
+    | Property | Value |
+    |---|---|
+    | Output size | 256 bits |
+    | Block size | 512 bits |
+
+    SHA-256 is part of the SHA-2 family and produces a 256-bit digest. It is the default hash for **system partition encryption** (boot encryption) because it integrates well with the pre-boot environment. On most modern 64-bit systems, SHA-256 is slightly faster than SHA-512 for system encryption workloads.
+  </Accordion>
+
+  <Accordion title="Whirlpool">
+    **Designers:** Vincent Rijmen (co-designer of AES) and Paulo S. L. M. Barreto
+
+    | Property | Value |
+    |---|---|
+    | Output size | 512 bits |
+    | Block size | 512 bits |
+
+    Whirlpool was selected for the European NESSIE portfolio of cryptographic primitives and was adopted by ISO/IEC in the international standard ISO/IEC 10118-3:2004. VeraCrypt uses the third (final) version of Whirlpool — an evolution from Whirlpool-0 (2000) and Whirlpool-T (the NESSIE submission).
+
+    Whirlpool is designed independently from the SHA family, making it a good choice if you want key derivation that does not depend on NSA-designed hash functions.
+  </Accordion>
+
+  <Accordion title="BLAKE2s-256">
+    **Designers:** Jean-Philippe Aumasson, Samuel Neves, Zooko Wilcox-O'Hearn, and Christian Winnerlein (announced December 21, 2012)
+    **Standard:** RFC 7693
+
+    | Property | Value |
+    |---|---|
+    | Output size | 256 bits |
+    | Block size | 512 bits |
+    | Rounds | 10 |
+
+    BLAKE2 was designed to replace MD5 and SHA-1 in high-performance applications. It provides better security than SHA-2 and comparable security to SHA-3, including immunity to length extension attacks and indifferentiability from a random oracle.
+
+    BLAKE2s is the 32-bit optimized variant (successor to BLAKE-256), producing up to 256-bit output. VeraCrypt uses BLAKE2s at its maximum output size of 256 bits. BLAKE2s is also used internally by Argon2id.
+  </Accordion>
+
+  <Accordion title="Streebog (GOST R 34.11-2012)">
+    **Standard:** Russian national standard GOST R 34.11-2012 (also specified in RFC 6986)
+
+    | Property | Value |
+    |---|---|
+    | Output size | 512 bits (Streebog-512) |
+    | Block size | 512 bits |
+
+    Streebog is a family of two hash algorithms — Streebog-256 and Streebog-512 — defined in the Russian federal standard for hash functions. It was developed as Russia's competitor to the NIST SHA-3 standard. VeraCrypt uses **Streebog-512**, which produces a 512-bit digest.
+
+    Streebog is paired with Kuznyechik (the Russian national block cipher) in VeraCrypt for users who prefer or require algorithms from non-Western standards bodies.
+  </Accordion>
+</AccordionGroup>
+
+## Hash algorithm summary
+
+| Algorithm | Output size | Standard / designer |
+|---|---|---|
+| SHA-512 | 512 bits | NIST FIPS PUB 180-2 (NSA) |
+| SHA-256 | 256 bits | NIST FIPS PUB 180-2 (NSA) |
+| Whirlpool | 512 bits | ISO/IEC 10118-3:2004 |
+| BLAKE2s-256 | 256 bits | RFC 7693 |
+| Streebog-512 | 512 bits | GOST R 34.11-2012 / RFC 6986 |
+
+<Note>
+SHA-512 is the default hash for non-system volumes and is a well-tested, conservative choice. SHA-256 is the default for system partition encryption. If you are creating a new volume and have no specific requirement, either of these defaults is appropriate.
+
+The hash algorithm only affects the key derivation step, not the speed of reading and writing data once the volume is mounted. A slower hash during key derivation increases the time to mount a volume and makes brute-force attacks more expensive, but has no effect on normal read/write throughput.
+</Note>

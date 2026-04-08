@@ -1,0 +1,122 @@
+---
+title: "Plausible deniability"
+description: "Understand how VeraCrypt hidden volumes and hidden operating systems let you deny the existence of encrypted data under coercion."
+---
+
+Plausible deniability means that if you are forced to reveal your password, you can give up a password that unlocks decoy content — and there is no way for an adversary to prove that any other content exists.
+
+VeraCrypt provides two mechanisms for plausible deniability:
+
+1. **Hidden volumes** — a secret encrypted volume inside an ordinary VeraCrypt volume
+2. **Hidden operating systems** — a secret Windows installation inside a system-encrypted drive
+
+In both cases, the volumes appear indistinguishable from random data, and the existence of hidden content cannot be proven cryptographically.
+
+## Volumes look like random data
+
+Until decrypted, any VeraCrypt partition or device contains nothing but random-looking bytes. VeraCrypt writes no signature, magic number, or identifying header to the partition table or the volume. There is no way to confirm that a partition is a VeraCrypt volume rather than a drive that has been securely wiped.
+
+<Note>
+File-hosted containers (volume files) also contain no signature, but explaining a file full of random data is harder than explaining a formatted-looking partition. For file containers, use a hidden volume inside the container to achieve plausible deniability.
+</Note>
+
+Note that system encryption is a partial exception: the first track of the boot drive contains the VeraCrypt Boot Loader, which is identifiable. To achieve plausible deniability with system encryption, you must use a hidden operating system.
+
+## Hidden volumes
+
+A hidden volume is a second encrypted volume created inside the free space of an outer VeraCrypt volume. The outer volume and the hidden volume each have a separate password.
+
+### How hidden volumes work
+
+When you create an outer volume, VeraCrypt fills all free space with random data. A hidden volume is created in that free space, occupying a region at the end of the outer volume's space.
+
+The outer volume and hidden volume share the same container file or partition. The password you enter determines which volume mounts:
+
+- **Outer password** → outer volume mounts (decoy content is visible)
+- **Hidden volume password** → hidden volume mounts (real content is visible)
+
+VeraCrypt tries to decrypt the standard volume header first. If that fails, it tries to decrypt the hidden volume header stored at a fixed offset in the volume. Hidden volume headers are indistinguishable from random data unless you have the correct password.
+
+### Setting up the decoy content
+
+The outer volume should contain files that look sensitive enough to be believable — documents, photos, or other data you are willing to reveal. Under coercion, you hand over the outer password and present the decoy content as your real data.
+
+Your actual sensitive files live in the hidden volume. You reveal only the hidden volume password to people who need legitimate access.
+
+### Volume Creation Wizard
+
+To create a hidden volume, click **Create Volume** in the main VeraCrypt window, then select **Create a hidden VeraCrypt volume**. The wizard will guide you through creating the outer volume, filling it with decoy content, and then creating the hidden volume within it.
+
+The wizard automatically scans the outer volume's cluster bitmap to calculate the maximum safe size for the hidden volume, so you do not accidentally overwrite data on the outer volume.
+
+<Warning>
+Follow these requirements to maintain security for hidden volumes:
+
+- The outer and hidden volume passwords must be **substantially different** from each other. Reusing or slightly modifying the outer password weakens deniability.
+- **Do not use Quick Format** when creating the outer volume if you plan to add a hidden volume later. Quick Format does not fill free space with random data, making the hidden volume detectable.
+- When writing to the outer volume after the hidden volume exists, use **hidden volume protection** (mount the outer volume with the hidden volume password provided in options). Without this, writing to the outer volume can overwrite and destroy the hidden volume.
+- Do not tell anyone how large the outer volume is, as this makes it easier to estimate how much space remains for a hidden volume.
+</Warning>
+
+## Hidden operating systems
+
+A hidden operating system extends the hidden volume concept to your entire Windows installation. You run two separate Windows installations on the same drive — a decoy OS and a hidden OS — each with its own password.
+
+### How hidden operating systems work
+
+The drive contains three partitions:
+
+1. **Unencrypted system partition** — Contains the VeraCrypt Boot Loader. This is the first partition the BIOS sees.
+2. **Decoy OS partition** — An encrypted standard volume containing a fully functional Windows installation with plausible-looking content.
+3. **Hidden OS partition** — An encrypted hidden volume containing your real Windows installation.
+
+When you enter the decoy password at the Boot Loader, the decoy OS boots. When you enter the hidden OS password, the hidden OS boots instead.
+
+The hidden OS partition is created as a hidden volume within the second partition (the decoy partition). Its existence cannot be proven unless an adversary has the hidden OS password.
+
+### Two passwords, two systems
+
+Both operating systems are fully functional. Maintain the decoy OS with realistic content, updates, and usage history. The goal is for the decoy OS to be entirely believable as your real system.
+
+You never use the real OS in front of observers, and you never allow the decoy OS to reveal any information about the hidden OS.
+
+<Warning>
+A hidden operating system requires careful ongoing discipline to maintain plausible deniability:
+
+- Keep the decoy OS realistic — install normal software, create files, and use it regularly enough that it appears genuine.
+- Never mount the hidden OS's encrypted data volumes when booted into the decoy OS.
+- Avoid leaving traces in the decoy OS that reference the hidden OS (cached file lists, recent documents, browser history, etc.).
+- The outer (decoy) OS partition and the hidden OS partition must be on the same physical drive.
+</Warning>
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="When should I use a hidden volume?">
+    Use a hidden volume when you may be legally or physically compelled to reveal your password and you need to be able to hand over a password that satisfies an adversary while keeping your real data protected. Hidden volumes are appropriate for journalists, activists, and anyone in a high-risk environment.
+
+    For most personal use — protecting data against theft, loss, or opportunistic access — a standard volume with a strong password is sufficient.
+  </Accordion>
+
+  <Accordion title="Can VeraCrypt prove I don't have a hidden volume?">
+    No, and neither can anyone else prove you do have one. This is the design. Free space in a VeraCrypt volume is always random data, and the hidden volume header is indistinguishable from that random data without the correct password.
+
+    However, this also means you must follow the security precautions carefully. Mistakes — such as mounting both volumes at the same time on the same system, or allowing the outer volume to overwrite the hidden volume's space — can create forensic evidence.
+  </Accordion>
+
+  <Accordion title="What happens if the outer volume overwrites the hidden volume?">
+    If you write files to the outer volume without using hidden volume protection, and those files occupy space that the hidden volume uses, the hidden volume's data will be silently corrupted. There is no warning because VeraCrypt cannot reveal the hidden volume's existence even to protect it.
+
+    Always enable hidden volume protection when mounting the outer volume for writing: in the Mount Options dialog, check **Protect hidden volume against damage** and enter the hidden volume password.
+  </Accordion>
+
+  <Accordion title="Does system encryption support plausible deniability?">
+    Standard system encryption does not provide plausible deniability because the VeraCrypt Boot Loader on the first drive track is identifiable. To achieve plausible deniability for your operating system, you must use a hidden operating system, which is a significantly more complex setup.
+
+    For data volumes (non-system drives), plausible deniability is available using hidden volumes.
+  </Accordion>
+
+  <Accordion title="Can I use keyfiles with a hidden volume?">
+    Yes. You can protect either or both of the outer and hidden volume passwords with keyfiles. The keyfiles used for the outer volume and the hidden volume should be different, just as the passwords should be different.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,146 @@
+---
+title: "Installation"
+description: "How to install VeraCrypt on Windows, macOS, Linux, and FreeBSD, and how to uninstall it."
+---
+
+## Supported operating systems
+
+VeraCrypt currently supports the following operating systems:
+
+- Windows 11, Windows 10, Windows Server 2016
+- macOS 14 Sonoma, macOS 13 Ventura, macOS 12 Monterey
+- Linux x86, x86-64, ARM64 (Debian 10+, Ubuntu 20.04+, CentOS 7+, openSUSE 15.1+)
+- FreeBSD x86-64 (version 12 and later)
+- Raspberry Pi OS (32-bit and 64-bit)
+
+<Note>
+VeraCrypt 1.25.9 is the last version that supports Windows XP, Vista, 7, 8, and 8.1, and macOS versions from 10.9 Mavericks through 11 Big Sur.
+</Note>
+
+## Install VeraCrypt
+
+<Tabs>
+  <Tab title="Windows">
+    Download the installer from the [VeraCrypt downloads page](https://veracrypt.fr/en/Downloads.html) and run the `.exe` installer. Follow the setup wizard to complete installation.
+
+    On 64-bit editions of Windows Vista and later, the VeraCrypt driver must be digitally signed. Official VeraCrypt binaries include embedded digital signatures issued by IDRIX via GlobalSign. If you build VeraCrypt from source, your binaries will be unsigned and Windows may refuse to load the driver without additional configuration.
+
+    <Note>
+    VeraCrypt also supports **portable mode** on Windows, which lets you run it directly from a USB drive without installing it. You still need administrator privileges to run VeraCrypt in portable mode. To use portable mode, run the installer and choose **Extract** instead of **Install** on the second page of the setup wizard.
+    </Note>
+  </Tab>
+
+  <Tab title="macOS">
+    Download the `.dmg` installer from the [VeraCrypt downloads page](https://veracrypt.fr/en/Downloads.html) and open it to install.
+
+    To build from source, install dependencies with Homebrew first:
+
+    <CodeGroup>
+    ```bash Install brew dependencies
+    brew install pkg-config yasm wxwidgets
+    brew install --cask macfuse packages
+    ```
+
+    ```bash Build VeraCrypt
+    ./src/Build/build_veracrypt_macosx.sh -b
+    ```
+    </CodeGroup>
+
+    The built executable is placed in `./src/Main`. To build the distributable package instead, pass `-p` to the build script.
+
+    <Note>
+    The build script expects wxWidgets 3.2.5 sources to be present at the same level as the VeraCrypt source directory. For example, if your VeraCrypt source is at `/Users/you/Projects/VeraCrypt`, place wxWidgets at `/Users/you/Projects/wxWidgets-3.2.5`.
+    </Note>
+
+    To target a specific macOS SDK version, export the environment variable before building:
+
+    ```bash
+    export VC_OSX_SDK=13.0
+    ```
+  </Tab>
+
+  <Tab title="Linux">
+    Download the installer package for your distribution from the [VeraCrypt downloads page](https://veracrypt.fr/en/Downloads.html) and run it.
+
+    To build from source, you need the following dependencies:
+
+    - GNU Make
+    - GNU C++ Compiler 4.0 or compatible
+    - YASM 1.3.0 or newer (x86/x64 only)
+    - pkg-config
+    - wxWidgets 3.0 (shared library or source)
+    - FUSE library and headers
+    - PCSC-lite library and headers
+
+    Then build with:
+
+    <CodeGroup>
+    ```bash Build with system wxWidgets
+    make
+    ```
+
+    ```bash Build with static wxWidgets
+    make WXSTATIC=1 WX_ROOT=/usr/src/wxWidgets wxbuild
+    make WXSTATIC=1
+    ```
+
+    ```bash Build console-only (no GUI)
+    make NOGUI=1 WXSTATIC=1 WX_ROOT=/usr/src/wxWidgets wxbuild
+    make NOGUI=1 WXSTATIC=1
+    ```
+    </CodeGroup>
+
+    If the build succeeds, the VeraCrypt executable is in the `Main/` directory. The default build produces a universal binary that supports both the graphical interface and the text interface (via the `--text` switch).
+  </Tab>
+
+  <Tab title="FreeBSD">
+    FreeBSD is supported from version 12 onward. The build requirements and steps are the same as Linux, except that you must use `gmake` instead of `make`.
+
+    <CodeGroup>
+    ```bash Build with system wxWidgets
+    gmake
+    ```
+
+    ```bash Build with static wxWidgets
+    gmake WXSTATIC=1 WX_ROOT=/usr/src/wxWidgets wxbuild
+    gmake WXSTATIC=1
+    ```
+    </CodeGroup>
+
+    Install the required dependencies through the FreeBSD ports collection or `pkg` before building.
+  </Tab>
+</Tabs>
+
+## Uninstall VeraCrypt
+
+<Tabs>
+  <Tab title="Windows">
+    Go to **Start** > **Computer** > **Uninstall or change a program**, select **VeraCrypt**, and click **Uninstall**.
+
+    On Windows XP, go to **Start** > **Settings** > **Control Panel** > **Add or Remove Programs** > **VeraCrypt** > **Change/Remove**.
+  </Tab>
+
+  <Tab title="macOS">
+    Open the VeraCrypt `.dmg` installer and run the uninstaller included in the disk image, or drag VeraCrypt from your **Applications** folder to the Trash and remove any associated kernel extensions.
+  </Tab>
+
+  <Tab title="Linux">
+    Run the uninstall script as root:
+
+    ```bash
+    sudo veracrypt-uninstall.sh
+    ```
+  </Tab>
+
+  <Tab title="FreeBSD">
+    Remove the VeraCrypt package using `pkg`:
+
+    ```bash
+    pkg delete veracrypt
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+Uninstalling VeraCrypt does not remove or affect any VeraCrypt volumes you have created. Your encrypted containers and partitions remain intact. You can access them again after reinstalling VeraCrypt or by running it in portable mode.
+</Note>
